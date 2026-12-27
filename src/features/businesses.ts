@@ -11,7 +11,7 @@ import './businesses.css';
 /** Dirty dollars a minute and heat points a minute for a running workshop, by level. */
 const PRINT = [420, 720, 1150], PRINT_HEAT = [0.35, 0.6, 0.9], BATCH = 15;
 /** Room bill per guest per game hour, on top of the check-in price. */
-const ROOM = 40;
+const ROOM = 22;
 const TOWER = { rivals: [25, 40, 60], raid: [8, 16, 26], heat: [0.88, 0.8, 0.7] };
 const SPECIAL: BType[] = ['hotel', 'casino', 'counterfeit', 'lookout'];
 

@@ -25,6 +25,11 @@ const KEYS: Key[] = [
 
 export interface Lamp { x: number; z: number; r: number; c: string; i: number }
 
+/** Weather as smoothed 0 to 1 amounts, plus the searchlight range multiplier. The weather feature writes it. */
+export interface Sky { cloud: number; rain: number; fog: number; wind: number; flash: number; beam: number }
+/** Moving light for this frame: position, radius, linear colour. */
+export interface Glow { x: number; y: number; z: number; r: number; c: [number, number, number] }
+
 export type Quality = 'high' | 'medium' | 'low';
 
 export class Env {
@@ -37,6 +42,9 @@ export class Env {
   sunCol = new THREE.Color();
   skyCol = new THREE.Color();
   night = 0;
+  sky: Sky = { cloud: 0, rain: 0, fog: 0, wind: 0, flash: 0, beam: 1 };
+  /** Lights features add to the shared moving-light slots. */
+  glows: Glow[] = [];
   target = new THREE.Vector3(4, 1, 0);
   goal = new THREE.Vector3(4, 1, 0);
   azimuth = Math.PI * 1.75;
@@ -158,6 +166,29 @@ export class Env {
     this.lampTex.needsUpdate = true;
   }
 
+  /** Tints the time-of-day lighting for cloud, fog and lightning. */
+  private applySky() {
+    const s = this.sky, k = s.cloud, fog = this.scene.fog as THREE.Fog, day = 1 - this.night;
+    const grey = this.a.setRGB(0.42, 0.49, 0.55).multiplyScalar(0.12 + day * 0.88);
+    fog.color.lerp(grey, k * 0.8);
+    grey.setRGB(0.66, 0.72, 0.75).multiplyScalar(0.1 + day * 0.9);
+    fog.color.lerp(grey, s.fog * 0.85);
+    fog.near = lerp(330, 235, s.fog);
+    fog.far = lerp(760, 640, s.fog);
+    this.sun.intensity *= 1 - Math.max(k * (0.55 + day * 0.27), s.fog * 0.55);
+    grey.setRGB(0.6, 0.68, 0.78).multiplyScalar(0.35 + day * 0.65);
+    this.hemi.color.lerp(grey, k * 0.75);
+    this.hemi.groundColor.lerp(grey.multiplyScalar(0.55), k * 0.6);
+    this.hemi.intensity *= 1 + k * day * 0.12;
+    this.scene.environmentIntensity *= 1 - k * 0.25;
+    if (s.flash > 0.01) {
+      this.hemi.intensity += s.flash * 3.2;
+      this.hemi.color.lerp(this.b.setRGB(0.72, 0.82, 1), Math.min(1, s.flash));
+      fog.color.lerp(this.b.setRGB(0.5, 0.58, 0.75), Math.min(0.6, s.flash * 0.5));
+    }
+    (this.scene.background as THREE.Color).copy(fog.color);
+  }
+
   setTime(hour: number) {
     let i = 0;
     while (i < KEYS.length - 2 && KEYS[i + 1].h <= hour) i++;
@@ -177,6 +208,7 @@ export class Env {
     U.uNight.value = this.night;
     U.uGlow.value = this.night;
     this.bloom.strength = lerp(0.12, 0.42, this.night);
+    this.applySky();
     this.sunCol.copy(this.sun.color).multiplyScalar(this.sun.intensity);
     this.skyCol.copy(fog);
 

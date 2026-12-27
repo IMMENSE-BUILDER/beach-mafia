@@ -11,6 +11,10 @@ import { clamp, damp, dist, money, rnd, wrapAngle } from './util';
 interface SeaCrate { m: THREE.Group; x: number; z: number; ph: number; claimed: boolean }
 export interface Boat { m: THREE.Group; x: number; z: number; ry: number; v: number; steer: number; bank: number; cargo: number; emit: number }
 
+/** How the player's speedboat handles. Features swap it with setBoat. */
+export interface BoatSpec { speed: number; accel: number; turn: number; hold: number; len: number; beam: number; seat: [number, number, number]; /** Seconds in the beam before the Coast Guard reacts, relative to the default. */ stealth: number }
+export const DEFAULT_BOAT: BoatSpec = { speed: 15, accel: 9.5, turn: 1, hold: 3, len: 8, beam: 1.9, seat: [0.4, 0.6, -0.55], stealth: 1 };
+
 const boat = (m: THREE.Group, x: number, z: number, ry: number): Boat => ({ m, x, z, ry, v: 0, steer: 0, bank: 0, cargo: 0, emit: 0 });
 const BEAM_LEN = 48, BEAM_COS = Math.cos(0.2);
 
@@ -18,6 +22,7 @@ const BEAM_LEN = 48, BEAM_COS = Math.cos(0.2);
 export class Crime {
   crates: SeaCrate[] = [];
   boat: Boat;
+  spec: BoatSpec = DEFAULT_BOAT;
   skiff: Boat;
   guard: Boat;
   piloting = false;
@@ -70,11 +75,29 @@ export class Crime {
     g.env.scene.add(this.cone);
   }
 
-  get capacity() { return 3 + this.g.of('dock').reduce((s, b) => s + b.level, 0); }
-  get topSpeed() { return (15 + this.g.of('dock').reduce((s, b) => Math.max(s, b.level * 1.6), 0)) * this.g.mod('boatSpeed'); }
+  get capacity() { return this.spec.hold + this.g.of('dock').reduce((s, b) => s + b.level, 0); }
+  get topSpeed() { return (this.spec.speed + this.g.of('dock').reduce((s, b) => Math.max(s, b.level * 1.6), 0)) * this.g.mod('boatSpeed'); }
   get canLaunch() { return !this.piloting && this.crates.length > 0; }
   get canDispatch() { return !this.crew && this.crates.some((c) => !c.claimed); }
   get skiffCrates() { return this.skiff.cargo; }
+
+  setBoat(m: THREE.Group, spec: BoatSpec) {
+    m.position.copy(this.boat.m.position);
+    m.rotation.copy(this.boat.m.rotation);
+    this.boat.m.removeFromParent();
+    this.g.env.scene.add(m);
+    this.boat.m = m;
+    this.spec = spec;
+  }
+  /** Drops a floating crate at sea. */
+  addCrate(x: number, z: number) {
+    const m = this.proto.clone();
+    this.g.env.scene.add(m);
+    this.crates.push({ m, x, z, ph: rnd(6), claimed: false });
+    for (let i = 0; i < 8; i++) this.g.water.puff(x, z, rnd(-1.6, 1.6), rnd(-1.6, 1.6), 0.7, 0.5, 2.4, 0.7);
+    this.g.sfx.play('splash');
+    this.g.hooks.changed();
+  }
 
   takeWheel() {
     if (this.piloting) return this.leaveWheel();
@@ -128,7 +151,8 @@ export class Crime {
     this.exposure = 0;
   }
 
-  private wake(b: Boat, dt: number, len: number, beam: number, k = 1) {
+  /** Public so features can move their own boats the same way. */
+  wake(b: Boat, dt: number, len: number, beam: number, k = 1) {
     const w = this.g.water, sp = Math.abs(b.v);
     if (sp < 1) return;
     b.emit += dt * Math.min(44, 8 + sp * 2.6);
@@ -140,7 +164,7 @@ export class Crime {
       for (const e of [-1, 1]) w.puff(b.x + fx * len * 0.2 + rx * e * beam * 0.45, b.z + fz * len * 0.2 + rz * e * beam * 0.45, rx * e * (1.1 + sp * 0.1), rz * e * (1.1 + sp * 0.1), 0.5 * k, 0.16, 3.6, 0.55 * s);
     }
   }
-  private float(b: Boat, len: number, dt: number, moored = false) {
+  float(b: Boat, len: number, dt: number, moored = false) {
     const t = U.uTime.value, fx = Math.sin(b.ry), fz = Math.cos(b.ry), h = len * 0.38;
     const y0 = waveY(b.x + fx * h, b.z + fz * h, t), y1 = waveY(b.x - fx * h, b.z - fz * h, t);
     const plane = moored ? 0 : clamp(b.v / 15, 0, 1);
@@ -151,7 +175,7 @@ export class Crime {
     b.bank = damp(b.bank, clamp(b.steer * b.v * 0.03, -0.42, 0.42), 5, dt);
     b.m.rotation.z = -b.bank + Math.sin(t * 1.3 + b.x) * 0.02;
   }
-  private drive(b: Boat, tx: number, tz: number, speed: number, turn: number, dt: number) {
+  drive(b: Boat, tx: number, tz: number, speed: number, turn: number, dt: number) {
     const want = Math.atan2(tx - b.x, tz - b.z), d = wrapAngle(want - b.ry);
     b.steer = damp(b.steer, clamp(d * 1.6, -1, 1), 4, dt);
     b.ry += b.steer * turn * dt;
@@ -163,14 +187,17 @@ export class Crime {
   private pilot(dt: number) {
     const b = this.boat, k = this.keys, top = this.topSpeed;
     const thr = (k.up ? 1 : 0) - (k.down ? 0.55 : 0);
-    b.v += thr * 9.5 * dt;
-    b.v -= b.v * (0.32 + Math.abs(b.v) * 0.022) * dt;
+    b.v += thr * this.spec.accel * dt;
+    b.v -= b.v * (0.32 + Math.abs(b.v) * 0.33 / this.spec.speed) * dt;
     b.v = clamp(b.v, -4, top);
     b.steer = damp(b.steer, (k.left ? 1 : 0) - (k.right ? 1 : 0), 5.5, dt);
     const grip = clamp(Math.abs(b.v) / 6, 0, 1) * (1.75 - Math.min(0.75, Math.abs(b.v) / 28));
-    b.ry += b.steer * grip * dt * Math.sign(b.v || 1);
+    b.ry += b.steer * grip * this.spec.turn * dt * Math.sign(b.v || 1);
+    // Wind pushes the bow around and sets the boat down the coast.
+    const wind = this.g.env.sky.wind;
+    b.ry += Math.sin(this.g.time * 0.9) * wind * 0.13 * dt * clamp(Math.abs(b.v) / 6, 0, 1);
     b.v -= Math.abs(b.steer) * b.v * 0.22 * dt;
-    const nx = b.x + Math.sin(b.ry) * b.v * dt, nz = b.z + Math.cos(b.ry) * b.v * dt;
+    const nx = b.x + Math.sin(b.ry) * b.v * dt + wind * 0.9 * dt, nz = b.z + Math.cos(b.ry) * b.v * dt;
     if (navigable(nx, nz)) { b.x = nx; b.z = nz; }
     else {
       if (Math.abs(b.v) > 5) { this.g.env.shake = 1.2; this.g.sfx.play('thud'); }
@@ -271,7 +298,7 @@ export class Crime {
     const cur = Math.atan2(U.uBeamDir.value.x, U.uBeamDir.value.y), a = cur + wrapAngle(aim - cur) * Math.min(1, dt * (tgt ? 2.6 : 3.5));
     U.uBeamDir.value.set(Math.sin(a), Math.cos(a));
     U.uBeamPos.value.set(lx, 3.8, lz);
-    const L = BEAM_LEN * (eased ? 0.62 : 1), I = damp(U.uBeam.value.z, light * 2.1, 2, dt);
+    const L = BEAM_LEN * (eased ? 0.62 : 1) * this.g.env.sky.beam, I = damp(U.uBeam.value.z, light * 2.1, 2, dt);
     U.uBeam.value.set(BEAM_COS, L, I);
     this.cone.position.set(lx, 3.9, lz);
     this.cone.rotation.set(Math.atan2(3.6, L), a, 0, 'YXZ');
@@ -286,7 +313,7 @@ export class Crime {
         if (this.inBeam(b.x, b.z) && (b.z > 66 || b.cargo > 0)) {
           this.exposure += dt;
           this.g.addHeat(dt * (who === 'boat' ? 5 : 3.2) * (eased ? 0.5 : 1));
-          if (this.exposure > (eased ? 1.6 : 0.8)) {
+          if (this.exposure > (eased ? 1.6 : 0.8) * (who === 'boat' ? this.spec.stealth : 1)) {
             this.chase = who;
             this.g.emit('spotted', {});
             this.g.hooks.toast(who === 'boat' ? 'Spotted! Race back to the pier.' : 'Your runner has been spotted.', 'bad');
@@ -353,7 +380,7 @@ export class Crime {
     this.flash -= dt;
     this.bribed = Math.max(0, this.bribed - dt);
     this.drops(dt);
-    if (this.piloting) { this.pilot(dt); this.wake(this.boat, dt, 8, 1.9, 1); }
+    if (this.piloting) { this.pilot(dt); this.wake(this.boat, dt, this.spec.len, this.spec.beam, 1); }
     else {
       this.boat.x = damp(this.boat.x, BERTH.x, 2, dt);
       this.boat.z = damp(this.boat.z, BERTH.z, 2, dt);
@@ -361,12 +388,12 @@ export class Crime {
       this.boat.v = 0;
       this.boat.steer = 0;
     }
-    this.float(this.boat, 8, dt, !this.piloting);
-    const d = this.driver, b = this.boat;
+    this.float(this.boat, this.spec.len, dt, !this.piloting);
+    const d = this.driver, b = this.boat, s = this.spec.seat;
     d.hidden = !this.piloting;
-    d.x = b.x + Math.sin(b.ry) * -0.55 + Math.cos(b.ry) * 0.4;
-    d.z = b.z + Math.cos(b.ry) * -0.55 - Math.sin(b.ry) * 0.4;
-    d.y = b.m.position.y + 0.6;
+    d.x = b.x + Math.sin(b.ry) * s[2] + Math.cos(b.ry) * s[0];
+    d.z = b.z + Math.cos(b.ry) * s[2] - Math.sin(b.ry) * s[0];
+    d.y = b.m.position.y + s[1];
     d.ry = b.ry;
     d.pose = 'pilot';
     this.runSkiff(dt);

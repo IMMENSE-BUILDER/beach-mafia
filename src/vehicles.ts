@@ -4,7 +4,7 @@ import type { MatKey, Mats } from './materials';
 import { lerp } from './util';
 
 /** All vehicles face +Z with their origin on the waterline or road. */
-function hull(k: Kit, o: { len: number; beam: number; free: number; draft: number; side: number; bottom: number; stripe?: number; deck: number; mat?: MatKey; bluff?: number }) {
+export function hull(k: Kit, o: { len: number; beam: number; free: number; draft: number; side: number; bottom: number; stripe?: number; deck: number; mat?: MatKey; bluff?: number }) {
   const N = 16, pos: number[] = [], cols: number[] = [], idx: number[] = [];
   const cs = new THREE.Color(o.side), cb = new THREE.Color(o.bottom), ct = new THREE.Color(o.stripe ?? o.side);
   const ring = 7;
@@ -45,7 +45,7 @@ function hull(k: Kit, o: { len: number; beam: number; free: number; draft: numbe
   return { w, top };
 }
 
-const outboard = (k: Kit, x: number, z: number, y: number, c = 0x16181b) => {
+export const outboard = (k: Kit, x: number, z: number, y: number, c = 0x16181b) => {
   k.box('gloss', 0.34, 0.5, 0.5, x, y + 0.35, z, c);
   k.box('gloss', 0.3, 0.14, 0.4, x, y + 0.67, z, 0x2a2d31);
   k.box('metal', 0.13, 0.95, 0.2, x, y - 0.3, z + 0.02, 0x3a3e42);

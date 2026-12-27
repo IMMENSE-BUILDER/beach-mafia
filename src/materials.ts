@@ -18,6 +18,10 @@ export const U = {
   uBeamDir: { value: new THREE.Vector2(1, 0) },
   uBeam: { value: new THREE.Vector3(0.97, 50, 0) },
   uSwash: { value: 0 },
+  /** Weather: surface wetness, wind strength (1 is a breeze), and drifting cloud shade. */
+  uWet: { value: 0 },
+  uWind: { value: 1 },
+  uShade: { value: 0 },
 };
 
 /**
@@ -63,9 +67,9 @@ const SWAY: Record<string, string> = {
     #endif
     float bend = clamp(position.y / 8.0, 0.0, 1.4); bend *= bend;
     float tip = uv.x;
-    transformed.x += (sin(uTime * 0.9 + wo.x * 0.13 + wo.z * 0.07) * 0.22 + 0.1) * bend;
-    transformed.y += sin(uTime * 2.3 + wo.x + position.x * 1.7 + position.z * 1.3) * 0.13 * tip * tip;
-    transformed.z += cos(uTime * 1.7 + wo.z + position.x) * 0.1 * tip;`,
+    transformed.x += (sin(uTime * 0.9 + wo.x * 0.13 + wo.z * 0.07) * 0.22 + 0.1 + (uWind - 1.0) * (0.2 + 0.16 * sin(uTime * 2.6 + wo.x * 0.09))) * bend * (0.6 + uWind * 0.4);
+    transformed.y += sin(uTime * 2.3 + wo.x + position.x * 1.7 + position.z * 1.3) * 0.13 * uWind * tip * tip;
+    transformed.z += cos(uTime * 1.7 + wo.z + position.x) * 0.1 * uWind * tip;`,
   cloth: `transformed.y += sin(uTime * 2.2 + position.x * 2.0 + position.z * 1.4) * 0.04 * uv.y;`,
 };
 
@@ -73,7 +77,7 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP; ${o.sway ? 'uniform float uTime;' : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP; ${o.sway ? 'uniform float uTime, uWind;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.sway ? SWAY[o.sway] : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wp0 = vec4(transformed, 1.0);
@@ -82,17 +86,21 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
         #endif
         vWP = (modelMatrix * wp0).xyz;`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nuniform float uSwash;\n${BEACH_LIGHT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWP;\nuniform float uSwash, uWet, uShade;\n${BEACH_LIGHT}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
+        float soak = uWet * smoothstep(-0.2, 0.7, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
+        diffuseColor.rgb *= 1.0 - soak * ${o.sand ? '0.36' : '0.42'};
         ${o.macro ? `{ vec3 mn = texture2D(uNoise, vWP.xz * 0.011).rgb; vec3 mm = texture2D(uNoise, vWP.xz * 0.043 + 0.3).rgb;
           diffuseColor.rgb *= mix(1.0, 0.62 + mn.r * 0.45 + mm.g * 0.32, ${o.macro.toFixed(2)}); }` : ''}
         ${o.sand ? `float wet = 1.0 - smoothstep(0.02, 0.26 + uSwash * 0.1, vWP.y + (texture2D(uNoise, vWP.xz * 0.06).r - 0.5) * 0.12);
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.56, 0.5, 0.45), wet);` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        ${o.sand ? 'roughnessFactor = mix(roughnessFactor, 0.32, wet);' : ''}`)
+        ${o.sand ? 'roughnessFactor = mix(roughnessFactor, 0.32, wet);' : ''}
+        roughnessFactor = mix(roughnessFactor, ${o.sand ? 'roughnessFactor * 0.7' : 'mix(0.38, 0.1, smoothstep(0.45, 0.62, texture2D(uNoise, vWP.xz * 0.05).r))'}, soak * 0.9);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${o.sand ? 'normal = normalize(mix(normal, nonPerturbedNormal, wet * 0.85));' : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.directDiffuse *= 1.0 - uShade * smoothstep(0.44, 0.6, texture2D(uNoise, vWP.xz * 0.0042 + uTime * 0.0026).r);
         reflectedLight.indirectDiffuse += beachLight(vWP, inverseTransformDirection(normal, viewMatrix)) * diffuseColor.rgb;`);
   };
   mat.customProgramCacheKey = () => JSON.stringify(o);
@@ -158,8 +166,9 @@ export const palmDepth = () => patchDepth(new THREE.MeshDepthMaterial({ depthPac
 function patchDepth(m: THREE.MeshDepthMaterial) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = U.uTime;
+    s.uniforms.uWind = U.uWind;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime, uWind;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${SWAY.palm.replace(/uv\.x/g, '0.5')}`);
   };
   return m;

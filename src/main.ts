@@ -120,6 +120,7 @@ async function boot() {
     if (g.crime.piloting) put(b.x + Math.sin(b.ry) * 9, 2.4, b.z + Math.cos(b.ry) * 9, 15, 1.5 * n, 1.35 * n, 1.05 * n);
     if (g.events.raid && !g.events.raid.leaving) for (const c of g.events.raid.cars.slice(0, 2)) strobe(c.m.position.x, 4, -39.5, 19);
     if (g.crime.guard.m.visible && (g.isNight || g.events.raid)) strobe(g.crime.guard.x, 4.5, g.crime.guard.z, 17);
+    for (const q of env.glows) put(q.x, q.y, q.z, q.r, q.c[0], q.c[1], q.c[2]);
     if (n > 0.05) {
       const near = [...g.crime.crates].sort((p, q) => dist(p.x, p.z, env.target.x, env.target.z) - dist(q.x, q.z, env.target.x, env.target.z));
       for (const c of near) put(c.x, 1.4, c.z, 6.5, 1.7 * n, 0.85 * n, 0.2 * n);

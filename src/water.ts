@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BEACH_LIGHT, U } from './materials';
 import type { Textures } from './textures';
-import { HEAD, PIER, SHORE_GLSL, WAVE_GLSL, shoreZ } from './layout';
+import { HEAD, PIER, SEA, SHORE_GLSL, WAVE_GLSL, shoreZ } from './layout';
 import type { Env } from './env';
 
 const RECT = { x: -200, z: 10, w: 400, h: 200 };
@@ -48,6 +48,7 @@ export class Water {
         ...U,
         uFoam: { value: t.foam }, uWaterN: { value: t.waterN }, uWake: { value: this.rt.texture },
         uSun: { value: env.sunDir }, uSunCol: { value: env.sunCol }, uSky: { value: env.skyCol }, uView: { value: new THREE.Vector3() },
+        uRough: SEA.rough, uRain: { value: 0 },
         uFogR: { value: new THREE.Vector2(330, 760) }, uAmb: { value: 1 }, uSkyAmb: { value: new THREE.Color() },
       },
       vertexShader: `
@@ -57,7 +58,7 @@ export class Water {
           vec4 mv = modelViewMatrix * vec4(p,1.); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `
         ${BEACH_LIGHT} ${SHORE_GLSL}
-        uniform sampler2D uFoam, uWaterN, uWake; uniform vec3 uSun, uSunCol, uSky, uView, uSkyAmb; uniform vec2 uFogR;
+        uniform sampler2D uFoam, uWaterN, uWake; uniform vec3 uSun, uSunCol, uSky, uView, uSkyAmb; uniform vec2 uFogR; uniform float uRough, uRain, uShade;
         varying vec3 vP; varying float vD;
         void main(){
           vec2 p = vP.xz; float off = p.y - shoreZ(p.x); float t = uTime;
@@ -66,7 +67,13 @@ export class Water {
           vec3 n1 = texture2D(uWaterN, p * 0.055 + vec2(t * 0.013, -t * 0.021) + big * 0.12).xyz * 2.0 - 1.0;
           vec3 n2 = texture2D(uWaterN, p * vec2(0.13, 0.15) + vec2(-t * 0.03, t * 0.018)).xyz * 2.0 - 1.0;
           vec3 n3 = texture2D(uWaterN, p * 0.021 + vec2(t * 0.006, -t * 0.008)).xyz * 2.0 - 1.0;
-          vec2 slope = n1.xy * 0.42 + n2.xy * 0.26 + n3.xy * 0.4;
+          vec2 slope = (n1.xy * 0.42 + n2.xy * 0.26 + n3.xy * 0.4) * (0.72 + uRough * 0.28);
+          float drops = 0.0;
+          if (uRain > 0.01) for (int i = 0; i < 2; i++) {
+            vec2 q = p * (1.15 + float(i) * 0.5) + float(i) * 7.3, c = floor(q), h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5);
+            float a = fract(t * 1.1 + h.x * 9.0), d = length(fract(q) - 0.3 - h * 0.4);
+            drops += smoothstep(0.07, 0.0, abs(d - a * 0.34)) * (1.0 - a) * uRain * 0.42;
+          }
           vec3 n = normalize(vec3(slope.x, 1.6, slope.y));
           float wake = texture2D(uWake, vec2((p.x - ${RECT.x.toFixed(1)}) / ${RECT.w.toFixed(1)}, 1.0 - (p.y - ${RECT.z.toFixed(1)}) / ${RECT.h.toFixed(1)})).r;
 
@@ -78,9 +85,11 @@ export class Water {
           float reef = smoothstep(0.12, 0.3, texture2D(uNoise, p * 0.017 + 0.4).g - 0.5) * smoothstep(1.0, 2.6, depth) * smoothstep(9.0, 5.0, depth);
           col *= 1.0 - reef * 0.42;
           col *= 0.86 + big.x * 0.5 + (n1.x + n2.y) * 0.2;
-          vec3 light = uSunCol * max(uSun.y, 0.0) * 0.34 + uSkyAmb;
+          float sh = 1.0 - uShade * smoothstep(0.44, 0.6, texture2D(uNoise, p * 0.0042 + t * 0.0026).r);
+          vec3 light = uSunCol * sh * max(uSun.y, 0.0) * 0.34 + uSkyAmb;
           float caus = texture2D(uFoam, p * 0.11 + slope * 0.12 + t * 0.01).r * texture2D(uFoam, p * 0.09 - slope * 0.1 - t * 0.012).r;
           col += vec3(0.5, 0.75, 0.6) * caus * exp(-depth * 1.0) * 0.9;
+          col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.72, 1.0, 1.06), clamp(uRough - 1.0, 0.0, 1.5) * 0.36);
           col *= light;
           col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.72, 1.0, 1.22), uNight * 0.5);
 
@@ -113,6 +122,7 @@ export class Water {
           foam += edge * (0.35 + lace2 * 0.9);
           foam += smoothstep(0.62, 0.9, wake + (lace2 - 0.5) * 0.4) * 0.9 + wake * (lace * 0.9 + lace2 * 0.7);
           foam += smoothstep(0.55, 0.9, n3.x * 0.6 + n1.y * 0.7) * lace2 * 0.22 * smoothstep(20.0, 60.0, off);
+          foam += smoothstep(0.42, 0.95, n3.y * 0.7 + n1.x * 0.6 + big.y) * lace * (uRough - 1.0) * 0.3 * smoothstep(8.0, 30.0, off) + drops;
           foam = clamp(foam, 0.0, 1.0);
           vec3 fl = uSunCol * max(uSun.y, 0.0) * 0.26 + uSkyAmb * 0.85 + beachLight(vP, vec3(0.0, 1.0, 0.0)) * 0.3;
           col = mix(col, vec3(0.93, 0.97, 0.96) * fl, foam);
@@ -171,6 +181,9 @@ export class Water {
     const u = this.mat.uniforms;
     this.env.camera.getWorldDirection(u.uView.value).negate();
     u.uSkyAmb.value.copy(this.env.hemi.color).multiplyScalar(this.env.hemi.intensity * 0.55);
+    const f = this.env.scene.fog as THREE.Fog;
+    u.uFogR.value.set(f.near, f.far);
+    u.uRain.value = this.env.sky.rain;
     U.uSwash.value = Math.sin(t * 0.55) * 0.5 + 0.5;
   }
 }

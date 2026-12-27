@@ -1,7 +1,7 @@
 import type { Game } from './game';
 import { clamp } from './util';
 
-export type Cue = 'click' | 'coin' | 'dirty' | 'deny' | 'build' | 'hire' | 'alert' | 'alarm' | 'siren' | 'crate' | 'splash' | 'horn' | 'thud' | 'punch' | 'smash' | 'bribe' | 'fanfare' | 'engine';
+export type Cue = 'click' | 'coin' | 'dirty' | 'deny' | 'build' | 'hire' | 'alert' | 'alarm' | 'siren' | 'crate' | 'splash' | 'horn' | 'thud' | 'punch' | 'smash' | 'bribe' | 'fanfare' | 'engine' | 'thunder' | 'launch' | 'firework';
 
 /** Every sound is synthesised; nothing is loaded. */
 export class Sfx {
@@ -14,6 +14,16 @@ export class Sfx {
   private engine!: { a: OscillatorNode; b: OscillatorNode; g: GainNode; f: BiquadFilterNode };
   private crickets!: GainNode;
   private siren!: { o: OscillatorNode; g: GainNode };
+  private rain!: GainNode;
+  private wind!: { g: GainNode; fl: BiquadFilterNode };
+  private rotor!: { g: GainNode; fl: BiquadFilterNode };
+  private chop = 0;
+  private bandT = 0;
+  private band = 0;
+  /** Live music position, or null. */
+  stage: { x: number; z: number } | null = null;
+  /** Helicopter position, or null. */
+  heli: { x: number; z: number } | null = null;
   private last: Partial<Record<Cue, number>> = {};
   private gullT = 5;
   private beatT = 0;
@@ -43,6 +53,9 @@ export class Sfx {
     const s = loop('lowpass', 700, 0.4, 0.25);
     this.surf = s.g; this.surfF = s.fl;
     this.crowd = loop('bandpass', 520, 1.6, 0).g;
+    this.rain = loop('highpass', 2600, 0.3, 0).g;
+    this.wind = loop('bandpass', 420, 2.4, 0);
+    this.rotor = loop('lowpass', 210, 1.2, 0);
     const mk = (t: OscillatorType, f: number) => { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.start(); return o; };
     const g = c.createGain(), f = c.createBiquadFilter();
     g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 300;
@@ -104,6 +117,9 @@ export class Sfx {
       case 'smash': this.burst(3200, 0.2, 0.22, 'highpass'); this.burst(700, 0.15, 0.3); break;
       case 'bribe': for (let i = 0; i < 5; i++) this.burst(3000, 0.05, 0.2, 'bandpass', i * 0.06); break;
       case 'fanfare': [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 0.12, 'triangle', f, i * 0.1)); break;
+      case 'thunder': this.burst(1800, 0.25, 0.35); this.burst(190, 3.4, 1.5); this.burst(120, 2.6, 1.3, 'lowpass', 0.5); this.tone(58, 1.8, 0.3, 'sine', 30, 0.1); break;
+      case 'launch': this.tone(420, 0.8, 0.03, 'sine', 1500); this.burst(900, 0.5, 0.12, 'bandpass'); break;
+      case 'firework': this.burst(320, 1.1, 0.8); this.tone(80, 0.5, 0.3, 'sine', 35); for (let i = 0; i < 6; i++) this.burst(4200, 0.05, 0.07, 'highpass', 0.35 + Math.random() * 0.7); break;
       case 'engine': this.tone(45, 0.7, 0.3, 'sawtooth', 85); break;
     }
   }
@@ -126,7 +142,27 @@ export class Sfx {
     const wail = (g.events.raid && !g.events.raid.leaving) || g.crime.chase;
     set(this.siren.g.gain, wail && g.speed > 0 ? 0.018 : 0, 0.3);
     set(this.siren.o.frequency, 760 + Math.sin(t * 2.4) * 330, 0.03);
+    const sky = e.sky, gust = 0.7 + 0.3 * Math.sin(t * 0.7) * Math.sin(t * 0.33 + 2);
+    set(this.rain.gain, sky.rain * 0.3 * on, 0.5);
+    set(this.wind.g.gain, sky.wind * 0.5 * gust * on, 0.5);
+    set(this.wind.fl.frequency, 300 + sky.wind * 260 * gust, 0.5);
+    const hd = this.heli ? clamp(1.3 - Math.hypot(this.heli.x - e.target.x, this.heli.z - e.target.z) / 110, 0, 1) : 0;
+    this.chop += dt;
+    set(this.rotor.g.gain, hd && g.speed > 0 ? hd * (Math.sin(this.chop * 68) > 0 ? 0.75 : 0.12) : 0, 0.012);
     if (this.muted || g.speed === 0) return;
+    if (this.stage && t > this.bandT) {
+      const near = clamp(1.3 - Math.hypot(this.stage.x - e.target.x, this.stage.z - e.target.z) / 80, 0, 1) * zoom;
+      this.bandT = t + 60 / 108 / 2;
+      if (near > 0.03) {
+        const i = this.band++, bar = [0, 5, 7, 5][(i >> 3) % 4], n = (st: number) => 110 * Math.pow(2, (st + bar) / 12);
+        if (i % 4 === 0) this.tone(120, 0.18, 0.24 * near, 'sine', 45);
+        if (i % 4 === 2) this.burst(1900, 0.13, 0.13 * near, 'bandpass');
+        this.burst(7000, 0.03, 0.045 * near, 'highpass');
+        this.tone(n([0, 0, 7, 0, 10, 7, 0, 3][i % 8]) / 2, 0.2, 0.1 * near, 'triangle');
+        if (i % 2) for (const st of [12, 15, 19]) this.tone(n(st), 0.12, 0.024 * near, 'sawtooth');
+        if ((i >> 4) % 2) this.tone(n([24, 27, 31, 29, 27, 24, 22, 24][i % 8]), 0.24, 0.036 * near, 'triangle');
+      }
+    }
     if ((this.gullT -= dt) < 0 && !g.isNight) {
       this.gullT = 5 + Math.random() * 11;
       const f = 1500 + Math.random() * 500, n = 2 + Math.floor(Math.random() * 3);

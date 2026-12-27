@@ -58,16 +58,20 @@ export function walkY(x: number, z: number) {
   return y;
 }
 
+/** Wave height multiplier, shared with the water shader. */
+export const SEA = { rough: { value: 1 } };
+
 export function waveY(x: number, z: number, t: number) {
-  const k = smoothstep(0, 30, z - shoreZ(x)) * 0.8 + 0.2;
+  const k = (smoothstep(0, 30, z - shoreZ(x)) * 0.8 + 0.2) * SEA.rough.value;
   return (
     (Math.sin(x * 0.11 + z * 0.23 + t * 1.1) * 0.13 + Math.sin(x * -0.19 + z * 0.13 + t * 0.8) * 0.1 + Math.sin(z * 0.41 + x * 0.05 + t * 1.7) * 0.05) * k +
     Math.sin(t * 0.55) * 0.045
   );
 }
 export const WAVE_GLSL = `
+uniform float uRough;
 float waveY(vec2 p, float t) {
-  float k = smoothstep(0.0, 30.0, p.y - shoreZ(p.x)) * 0.8 + 0.2;
+  float k = (smoothstep(0.0, 30.0, p.y - shoreZ(p.x)) * 0.8 + 0.2) * uRough;
   return (sin(p.x * 0.11 + p.y * 0.23 + t * 1.1) * 0.13 + sin(p.x * -0.19 + p.y * 0.13 + t * 0.8) * 0.1 + sin(p.y * 0.41 + p.x * 0.05 + t * 1.7) * 0.05) * k + sin(t * 0.55) * 0.045;
 }`;
 

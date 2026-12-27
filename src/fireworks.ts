@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { U } from './materials';
 import { rnd } from './util';
 
-const MAX = 6400, RISE = 1.25;
+const MAX = 16000, RISE = 1.25;
 const HUES = [0xff4a3c, 0xffb63a, 0x58d0ff, 0xc56bff, 0x5dff8e, 0xff6fb0, 0xfff0c0];
 
 /** Shells simulated entirely in the vertex shader: one draw call, and data is only uploaded when a shell is fired. */
@@ -47,17 +47,18 @@ export class Fireworks {
   fire(x: number, z: number, big = false) {
     const now = U.uTime.value, h = rnd(15, 25) + (big ? 4 : 0), bx = x + rnd(-5, 5), bz = z + rnd(-4, 4), c = this.col, kind = Math.floor(rnd(5));
     c.set(0xffc880);
-    for (let i = 0; i < 22; i++) { const k = i / 22, e = 1 - (1 - k) * (1 - k); this.add(x + (bx - x) * e, 1.5 + (h - 1.5) * e, z + (bz - z) * e, rnd(-0.4, 0.4), rnd(-1, 0), rnd(-0.4, 0.4), now + k * RISE, 0.5, 0.42, 0.6, c); }
-    const hue = HUES[Math.floor(rnd(HUES.length))], alt = HUES[Math.floor(rnd(HUES.length))], n = big ? 260 : 180, sp = big ? 17 : 12.5, tilt = rnd(-0.6, 0.6);
+    for (let i = 0; i < 60; i++) { const k = i / 60, e = 1 - (1 - k) * (1 - k); this.add(x + (bx - x) * e, 1.5 + (h - 1.5) * e, z + (bz - z) * e, rnd(-0.4, 0.4), rnd(-1, 0), rnd(-0.4, 0.4), now + k * RISE, 0.45, 0.4, 0.6, c); }
+    const hue = HUES[Math.floor(rnd(HUES.length))], alt = HUES[Math.floor(rnd(HUES.length))], n = big ? 280 : 200, sp = big ? 24 : 18, tilt = rnd(-0.6, 0.6);
     for (let i = 0; i < n; i++) {
       const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-      let vx = Math.cos(a) * r, vy = y, vz = Math.sin(a) * r, s = sp * rnd(0.9, 1.06), life = rnd(1.3, 1.9), fall = 1.1, size = 0.62;
+      let vx = Math.cos(a) * r, vy = y, vz = Math.sin(a) * r, s = sp * rnd(0.9, 1.06), life = rnd(1.3, 1.9), fall = 1.1, size = 0.85;
       c.set(hue);
       if (kind === 1) { if (i % 3 === 0) { s *= 0.5; c.set(alt); } }
-      else if (kind === 2) { c.set(0xffb84a); life = rnd(2.2, 3.1); fall = 1.9; s *= rnd(0.5, 1); size = 0.45; }
+      else if (kind === 2) { c.set(0xffb84a); life = rnd(2.2, 3.1); fall = 1.9; s *= rnd(0.5, 1); size = 0.6; }
       else if (kind === 3) { if (i % 2) { const q = i * 0.0698; vx = Math.cos(q); vz = Math.sin(q); vy = Math.sin(q) * tilt; s = sp * 1.25; c.set(alt); } else s *= 0.55; }
-      else if (kind === 4 && i % 2) { c.set(0xfff4dc); life *= 1.3; size = 0.36; }
-      this.add(bx, h, bz, vx * s, vy * s, vz * s, now + RISE, life, size, fall, c);
+      else if (kind === 4 && i % 2) { c.set(0xfff4dc); life *= 1.3; size = 0.5; }
+      // Dimmer copies a few hundredths behind draw the streak.
+      for (let q = 0; q < 4; q++) { this.add(bx, h, bz, vx * s, vy * s, vz * s, now + RISE + q * 0.045, life, size * (1 - q * 0.17), fall, c); c.multiplyScalar(0.62); }
     }
     for (const k of ['position', 'vel', 'info', 'tint']) this.g.attributes[k].needsUpdate = true;
     this.pending.push({ t: RISE, x: bx, y: h, z: bz, c: new THREE.Color(hue) });

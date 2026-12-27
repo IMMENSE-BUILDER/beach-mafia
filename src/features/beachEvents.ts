@@ -21,7 +21,7 @@ const SHOWS: Record<Id, Show> = {
 };
 const ORDER: Id[] = ['festival', 'fireworks', 'regatta'];
 const showOn = (day: number): Id => ORDER[(day - 1) % 3];
-const STAGE = { x: -22, z: 28 }, LAUNCH = { x: -16, z: 72 };
+const STAGE = { x: -22, z: 28 }, LAUNCH = { x: -18, z: 84 };
 const ic = (n: IconNode) => { const e = createElement(n); e.setAttribute('class', 'ic'); return e.outerHTML; };
 const hh = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
 const free = (o: THREE.Object3D) => { o.removeFromParent(); o.traverse((q) => (q as THREE.Mesh).geometry?.dispose()); };
@@ -246,7 +246,7 @@ export function beachEvents(g: Game): Feature {
       const L = g.env.glows, n = g.env.night, t = U.uTime.value;
       L.length = 0;
       if (st && live) for (let i = 0; i < 2; i++) { const k = 0.9 * n * (0.75 + 0.25 * Math.sin(t * 5.6 + i * 2)); L.push({ x: STAGE.x + Math.sin(t * 0.6 + i * 3) * 8, y: 5, z: STAGE.z - 11 + Math.cos(t * 0.5 + i) * 3, r: 13, c: i ? [k * 0.3, k * 0.6, k * 1.5] : [k * 1.5, k * 0.35, k * 0.7] }); }
-      if (burst.k > 0.02) { const k = burst.k * burst.k * 3; L.push({ x: burst.x, y: burst.y * 0.7, z: burst.z, r: 62, c: [burst.c.r * k, burst.c.g * k, burst.c.b * k] }); }
+      if (burst.k > 0.02) { const k = burst.k * burst.k * 1.5; L.push({ x: burst.x, y: burst.y * 0.7, z: burst.z, r: 62, c: [burst.c.r * k, burst.c.g * k, burst.c.b * k] }); }
     },
     mods: () => ({ crowd: live ? 1 + (SHOWS[live].crowd - 1) * turnout() : 1 }),
     save: () => ({ booked, live, taken }),

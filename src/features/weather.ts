@@ -18,7 +18,7 @@ const KINDS: Record<Kind, Look> = {
 };
 const NEXT: Record<Kind, [Kind, number][]> = {
   clear: [['clear', 3], ['cloudy', 4], ['fog', 1.4]],
-  cloudy: [['clear', 3], ['rain', 2.6], ['storm', 1.5], ['fog', 1]],
+  cloudy: [['clear', 5], ['rain', 2], ['storm', 1], ['fog', 1]],
   rain: [['cloudy', 3], ['storm', 1.3], ['clear', 2], ['fog', 1]],
   storm: [['rain', 2], ['cloudy', 3]],
   fog: [['clear', 3], ['cloudy', 2]],

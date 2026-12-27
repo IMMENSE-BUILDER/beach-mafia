@@ -15,7 +15,7 @@ const FLEET: Entry[] = [
   { id: 'rib', name: 'Sandpiper RIB', note: 'Light inflatable that turns on the spot.', cost: 5000, spec: { speed: 17, accel: 13, turn: 1.45, hold: 4, len: 6.6, beam: 1.9, seat: [0, 0.75, -0.85], stealth: 1 }, make: B.rib },
   { id: 'hauler', name: 'Mule launch', note: 'Slow working boat with a deep hold.', cost: 9500, spec: { speed: 13.5, accel: 7.4, turn: 0.8, hold: 11, len: 11, beam: 2.8, seat: [0, 1.05, 1.7], stealth: 1 }, make: B.hauler },
   { id: 'racer', name: 'Hammerhead', note: 'Offshore racer. Fastest on the coast, wide turns.', cost: 15000, spec: { speed: 23, accel: 15.5, turn: 0.86, hold: 5, len: 11.6, beam: 2.1, seat: [0.45, 0.35, -0.8], stealth: 1 }, make: B.racer },
-  { id: 'stealth', name: 'Night Heron', note: 'Matt black and low. It can sit in the searchlight about three times as long before the Coast Guard reacts.', cost: 22000, spec: { speed: 19.5, accel: 13, turn: 1.1, hold: 6, len: 9.6, beam: 2.2, seat: [0, 0.2, -0.6], stealth: 3 }, make: B.stealth },
+  { id: 'stealth', name: 'Night Heron', note: 'Matt black and low. It can sit in the searchlight about three times as long before the Coast Guard reacts.', cost: 22000, spec: { speed: 19.5, accel: 13, turn: 1.1, hold: 6, len: 9.6, beam: 2.2, seat: [0, -0.75, -0.2], stealth: 3 }, make: B.stealth },
 ];
 
 /** Photographs a boat for its card, reusing the game renderer once per model at boot. */

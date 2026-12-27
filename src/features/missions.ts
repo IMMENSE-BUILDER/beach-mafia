@@ -83,7 +83,7 @@ const MISSIONS: Mission[] = [
     { label: 'Settle it yourself', detail: 'Costs $12,000 clean.', cost: { c: 12000 }, goals: [], reward: { rep: 46, trust: { vince: 3 } }, after: 'Nobody ever did that for me. Nobody.' },
   ] },
   { id: 'ends', who: 'boone', title: 'Loose ends', brief: 'There is a file on you. Thick one. I can lose it for a price, or you can show the prosecutor there is nothing worth reading.', choices: [
-    { label: 'Buy the file', detail: 'Costs $15,000 dirty. Heat falls by 50%.', cost: { d: 15000 }, goals: [], reward: { heat: -50, rep: 24, trust: { boone: 2 } }, after: 'It burned nicely. Good paper.' },
+    { label: 'Buy the file', detail: 'Costs $15,000 dirty. Heat falls by 50%. Set a dirty cash reserve under Syndicate to save up.', cost: { d: 15000 }, goals: [], reward: { heat: -50, rep: 24, trust: { boone: 2 } }, after: 'It burned nicely. Good paper.' },
     { label: 'Look respectable', detail: 'Reach 4 stars and keep heat under 40% for 24 hours.', goals: [{ text: 'Beach rating', n: 4, at: (g) => Math.floor(g.rating * 10 + 0.01) / 10 }], hold: { text: 'Hours under 40% heat', n: 24, ok: (g) => g.heat < 40 }, reward: { clean: 12000, rep: 44, trust: { boone: -1, marisol: 1 } }, after: 'The prosecutor asked me for a table reservation.' },
   ] },
   { id: 'don', who: 'vince', title: 'Don of the coast', brief: 'I am tired and you are not. Take the ring and rule alone, or share the coast with the people who built it with you. Choose carefully. This is how they will remember you.', choices: [

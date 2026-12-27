@@ -87,7 +87,7 @@ const MISSIONS: Mission[] = [
     { label: 'Look respectable', detail: 'Reach 4 stars and keep heat under 40% for 24 hours.', goals: [{ text: 'Beach rating', n: 4, at: (g) => Math.floor(g.rating * 10 + 0.01) / 10 }], hold: { text: 'Hours under 40% heat', n: 24, ok: (g) => g.heat < 40 }, reward: { clean: 12000, rep: 44, trust: { boone: -1, marisol: 1 } }, after: 'The prosecutor asked me for a table reservation.' },
   ] },
   { id: 'don', who: 'vince', title: 'Don of the coast', brief: 'I am tired and you are not. Take the ring and rule alone, or share the coast with the people who built it with you. Choose carefully. This is how they will remember you.', choices: [
-    { label: 'Take the ring', detail: 'Own all 6 parcels and hold $50,000 clean.', goals: [{ text: 'Turf parcels', n: 6, at: owned }, { text: 'Clean cash', n: 50000, at: (g) => g.clean, cash: true }], reward: { rep: 100, end: 'crown' }, after: 'Wear it well.' },
+    { label: 'Take the ring', detail: 'Own all 6 parcels and hold $150,000 clean.', goals: [{ text: 'Turf parcels', n: 6, at: owned }, { text: 'Clean cash', n: 150000, at: (g) => g.clean, cash: true }], reward: { rep: 100, end: 'crown' }, after: 'Wear it well.' },
     { label: 'Share the coast', detail: 'Own 4 parcels, run 6 fronts and launder $40,000 in total.', goals: [{ text: 'Turf parcels', n: 4, at: owned }, { text: 'Fronts', n: 6, at: (g) => g.legit().length }, { text: 'Laundered in total', n: 40000, at: (g) => g.laundered, cash: true }], reward: { rep: 100, end: 'partner' }, after: 'Smarter than I was.' },
   ] },
 ];

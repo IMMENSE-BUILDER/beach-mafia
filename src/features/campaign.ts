@@ -10,7 +10,7 @@ import { clamp, money } from '../util';
 const ENDINGS = {
   crown: { icon: Crown, title: 'Don of the coast', text: 'Every pier light, bar stool and back alley answers to you. Vince hands over his ring and leaves for the hills. The coast is yours alone.' },
   partner: { icon: Handshake, title: 'The quiet partnership', text: 'You sign for the coast with Rosa and Marisol beside you. The money is clean, the police look elsewhere, and nobody has to watch the door.' },
-  bankrupt: { icon: TrendingDown, title: 'Bankrupt', text: 'The money has run out and the crew has stopped answering the phone. Vince will cover your debts once, but people will talk.' },
+  bankrupt: { icon: TrendingDown, title: 'Bankrupt', text: 'The money has run out and the crew has stopped answering the phone. Vince will cover your debts, but it will cost you 40 reputation.' },
 } as const;
 const LOAN = 8000, GRACE = 24;
 
@@ -19,7 +19,7 @@ export function campaign(g: Game): Feature {
   let was = g.hour, owed = false, missed = 0, stuck = 0, warned = false, sales = 0, box: HTMLElement | null = null;
   const legit = TYPES.filter((t) => DEFS[t].legit);
 
-  g.on('sale', (e) => { sales += e.amount; if (sales >= 400) { const n = Math.floor(sales / 400); sales -= n * 400; addRep(n); } });
+  g.on('sale', (e) => { sales += e.amount; if (sales >= 600) { const n = Math.floor(sales / 600); sales -= n * 600; addRep(n); } });
   g.on('delivery', () => addRep(2));
   g.on('collect', (e) => addRep(e.crates));
   g.on('rivalDown', () => addRep(4));

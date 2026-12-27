@@ -28,6 +28,8 @@ export class Events {
   rings: THREE.InstancedMesh;
   /** Set by the gang war: stops shakedowns, changes how often they come, and picks where. */
   peace = false;
+  /** Extra men on the next shakedown. */
+  extra = 0;
   pressure = 1;
   aim: ((L: Building[]) => Building) | null = null;
   onDown: ((e: Enforcer, r: Rival) => void) | null = null;
@@ -63,8 +65,8 @@ export class Events {
     const L = this.g.legit().filter((b) => this.g.isOpen(b));
     if (!L.length || this.rivals.length || this.peace) return;
     this.target = this.aim ? this.aim(L) : pick(L);
-    const n = 2 + Math.floor(rnd(0, 1.4) + Math.min(1.5, this.g.day / 4)), side = Math.random() < 0.5 ? -107 : 107;
-    for (let i = 0; i < Math.min(4, n); i++) {
+    const n = 2 + Math.floor(rnd(0, 1.4) + Math.min(1.5, this.g.day / 4)) + this.extra, side = Math.random() < 0.5 ? -107 : 107;
+    for (let i = 0; i < Math.min(4 + this.extra, n); i++) {
       const r = new Rival(rivalLook(), side - Math.sign(side) * i * 1.3, -11 + (i % 2) * 1.6, this.g.nav);
       r.gait = 1.9;
       r.body.bat = i === 0;
@@ -73,6 +75,7 @@ export class Events {
       const [x, z] = this.g.local(this.target, -2 + i * 1.5, DEFS[this.target.type].d / 2 + 1.8);
       r.goTo(x, z);
     }
+    this.extra = 0;
     this.g.hooks.toast(`Rival crew heading for your ${DEFS[this.target.type].name}.`, 'warn');
     this.g.sfx.play('alert');
   }
@@ -145,7 +148,7 @@ export class Events {
       e.rally = Math.max(0, e.rally - dt);
       if (e.foe && (e.foe.gone || (e.foe as Rival).state === 'flee' || (e.foe as Rival).state === 'down')) { e.foe = null; e.path = []; e.run = false; e.body.pose = 'idle'; }
       if (!e.foe && !e.job && e.hurt <= 0) {
-        const prey = this.rivals.filter((r) => !r.guard && r.state !== 'flee' && r.state !== 'down' && (g.protects(r.x, r.z) || e.rally > 0) && g.enforcers.filter((q) => q.foe === r).length < 2)
+        const prey = this.rivals.filter((r) => !r.guard && r.state !== 'flee' && r.state !== 'down' && (g.protects(r.x, r.z) || e.rally > 0 || (e.post >= 0 && Math.abs(r.x - (e.post * 32 - 80)) < 24)) && g.enforcers.filter((q) => q.foe === r).length < 2)
           .sort((a, b) => dist(a.x, a.z, e.x, e.z) - dist(b.x, b.z, e.x, e.z))[0];
         if (prey) { e.foe = prey; e.wait = 0; }
       }
@@ -181,7 +184,8 @@ export class Events {
         if ((e.wait -= dt) <= 0) {
           e.wait = rnd(3, 9);
           const L = g.legit(), b = L.length ? pick(L) : null;
-          const [x, z] = b ? g.local(b, rnd(-5, 5), DEFS[b.type].d / 2 + rnd(2, 4)) : [rnd(-28, 28), rnd(-14, -8)];
+          let [x, z] = b ? g.local(b, rnd(-5, 5), DEFS[b.type].d / 2 + rnd(2, 4)) : [rnd(-28, 28), rnd(-14, -8)];
+          if (e.post >= 0) { x = e.post * 32 - 80 + rnd(-13, 13); z = rnd(-14, -8); }
           const p = g.nav.nearest(x, z);
           if (p) e.goTo(p[0], p[1]);
         }

@@ -27,6 +27,13 @@ export function market(g: Game): Feature {
   const price = (i: number) => Math.round((GOODS[i].base * L[i].trend * (1 - L[i].glut)) / 10) * 10;
   const total = () => L.reduce((s, l) => s + l.stock, 0);
   const cap = () => g.of('stash').reduce((s, b) => s + 10 + b.level * 10, 0);
+  /** A buyer who wants several of one thing before a deadline and pays above the market. */
+  let order: { i: number; n: number; pay: number; day: number } | null = null, filled = 0;
+  const newOrder = () => {
+    const i = Math.floor(rnd(GOODS.length)), n = Math.max(2, Math.round(rnd(2, 5) * (GOODS[i].base > 1100 ? 0.7 : 1)));
+    order = { i, n, pay: Math.round((n * GOODS[i].base * rnd(1.35, 1.7)) / 50) * 50, day: g.day + 2 };
+    g.hooks.toast(`A buyer wants ${n} ${GOODS[i].unit} of ${GOODS[i].name.replace('Cuban ', '').toLowerCase()} by day ${order.day}. See Black market.`, 'info');
+  };
   const seedHistory = () => L.forEach((l, i) => { l.hist = Array.from({ length: 7 }, () => Math.round(GOODS[i].base * (1 + rnd(-GOODS[i].swing, GOODS[i].swing) * 0.7))); l.hist.push(price(i)); });
   seedHistory();
 
@@ -69,6 +76,8 @@ export function market(g: Game): Feature {
       news = pick(up ? NEWS_UP : NEWS_DOWN).replace('{n}', GOODS[i].name.toLowerCase().replace('cuban', 'Cuban'));
       if (total() > 0) g.hooks.toast(news, up ? 'good' : 'warn');
     } else news = 'A quiet day on the market.';
+    if (order && g.day > order.day) { order = null; g.hooks.toast('The special order expired.', 'info'); }
+    if (!order && g.of('stash').length && Math.random() < 0.6) newOrder();
     L.forEach((l, i) => { l.hist.push(price(i)); if (l.hist.length > 8) l.hist.shift(); });
   });
 
@@ -103,20 +112,24 @@ export function market(g: Game): Feature {
       for (const r of carrying.keys()) if (r.state !== 'deliver') carrying.delete(r);
       sync();
     },
-    save: () => ({ L: L.map((l) => ({ ...l })), focus, news, earned }),
+    save: () => ({ L: L.map((l) => ({ ...l })), focus, news, earned, order, filled }),
     load(d) {
       if (!d) return;
       d.L?.forEach((s: Line, i: number) => { if (L[i]) Object.assign(L[i], s, { hist: [...s.hist] }); });
-      focus = d.focus ?? -1; news = d.news ?? news; earned = d.earned ?? 0;
+      focus = d.focus ?? -1; news = d.news ?? news; earned = d.earned ?? 0; order = d.order ?? null; filled = d.filled ?? 0;
     },
     panel: {
       title: 'Black market',
       icon: ChartLine,
-      badge: () => (L.some((l) => l.hold && l.stock > 0 && l.trend * (1 - l.glut) > 1.3) ? '!' : null),
+      badge: () => ((order && L[order.i].stock >= order.n) || L.some((l) => l.hold && l.stock > 0 && l.trend * (1 - l.glut) > 1.3) ? '!' : null),
       html() {
         const st = g.of('stash').length;
         let h = `<div class="box"><div class="ln"><span>Packages in stock</span><b>${total()} of ${cap()}</b></div><div class="ln"><span>Earned from sales</span><b class="r">${money(earned)}</b></div><p class="gnote">${news}</p></div>`;
         if (!st) h += '<p class="gnote">Build a stash house to turn crates into packages and to store goods.</p>';
+        if (order) {
+          const q = GOODS[order.i], have = L[order.i].stock;
+          h += `<div class="box good" style="--c:var(--gold)"><h4>Special order, by day ${order.day}</h4><div class="ln"><span>${order.n} ${q.unit}, ${q.name}</span><b class="r">${money(order.pay)}</b></div><button class="go" data-act="f:market:fill" ${have >= order.n ? '' : 'disabled'}>${have >= order.n ? 'Hand them over' : `You have ${have} of ${order.n}`}</button></div>`;
+        }
         GOODS.forEach((q, i) => {
           const l = L[i], p = price(i), k = Math.round((p / q.base - 1) * 100), buy = Math.round((p * MARKUP) / 10) * 10;
           h += `<div class="box good" style="--c:${q.color}"><div class="gh"><b>${q.name}</b>${spark(l, p, q.color)}<div class="gp"><b>${money(p)}</b><em class="${k >= 0 ? 'g' : 'r'}">${k >= 0 ? '+' : ''}${k}%</em></div></div>
@@ -130,6 +143,18 @@ export function market(g: Game): Feature {
         if (k === 'hold') L[i].hold = !L[i].hold;
         else if (k === 'sell') sellOut(i, Number(n));
         else if (k === 'focus') focus = i;
+        else if (k === 'fill') {
+          sync();
+          if (!order || L[order.i].stock < order.n) return;
+          const o = order;
+          order = null;
+          filled++;
+          L[o.i].stock -= o.n; g.packs -= o.n; g.sold += o.n; g.dirty += o.pay; earned += o.pay;
+          g.addHeat(1);
+          g.emit('delivery', { amount: o.pay });
+          g.sfx.play('fanfare');
+          g.hooks.toast(`Order filled for ${money(o.pay)}.`, 'good');
+        }
         else if (k === 'buy') {
           if (total() >= cap()) return void g.hooks.toast('Your stash houses are full.', 'warn');
           if (!g.spend(0, Math.round((price(i) * MARKUP) / 10) * 10)) return;

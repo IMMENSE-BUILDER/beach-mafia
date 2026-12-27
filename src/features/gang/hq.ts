@@ -4,6 +4,7 @@ import { Kit, signMesh } from '../../kit';
 import { DECK } from '../../layout';
 import * as P from '../../props';
 import { car } from '../../vehicles';
+import { U } from '../../materials';
 import { rnd } from '../../util';
 
 /** The Red Tide clubhouse stands on the last stretch of boardwalk, east of the buildable parcels. */
@@ -17,7 +18,7 @@ export class Clubhouse {
   private flames: THREE.Mesh[] = [];
   private scars: THREE.Group;
   private banner: THREE.Group;
-  private flameGeo = new THREE.ConeGeometry(0.42, 1.5, 7, 1, true);
+  private flameGeo = new THREE.PlaneGeometry(1.7, 2.6).translate(0, 1.1, 0);
   /** Seconds of fire left after a sabotage job. */
   burn = 0;
   private puff = 0;
@@ -111,9 +112,20 @@ export class Clubhouse {
     this.banner.position.set(-0.6, roof + 1.05, fz + 0.2);
     this.group.add(this.banner);
 
-    for (const [x, y] of [[-4, 1.8], [2.4, 1.8], [-3.7, 2.1]] as const) {
-      const f = new THREE.Mesh(this.flameGeo, new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const fire = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: U.uTime, uNoise: U.uNoise },
+      vertexShader: 'varying vec2 vUv; varying float vP; void main(){ vUv = uv; vP = modelMatrix[3].x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uTime; uniform sampler2D uNoise; varying vec2 vUv; varying float vP;
+        void main(){ float n = texture2D(uNoise, vec2(vUv.x * 0.32 + vP * 0.37, vUv.y * 0.26 - uTime * 0.55)).r * 0.65 + texture2D(uNoise, vec2(vUv.x * 0.7 - vP, vUv.y * 0.5 - uTime * 0.95)).g * 0.5;
+          float x = abs(vUv.x - 0.5 + (n - 0.55) * 0.35 * vUv.y) * 2.0, body = (1.0 - vUv.y) * 1.25 - x * x * 1.6 + (n - 0.55) * 1.3 - 0.12;
+          float a = smoothstep(0.0, 0.35, body) * smoothstep(0.0, 0.08, vUv.y);
+          gl_FragColor = vec4(mix(vec3(1.5, 0.22, 0.03), vec3(2.0, 1.15, 0.35), smoothstep(0.2, 0.9, body)) * a, a); }`,
+    });
+    for (const [x, y] of [[-4, 1.5], [2.4, 1.5], [0.6, 3.5]] as const) {
+      const f = new THREE.Mesh(this.flameGeo, fire);
       f.position.set(x, y, fz + 0.3);
+      f.visible = false;
       this.flames.push(f);
       this.group.add(f);
     }
@@ -141,7 +153,7 @@ export class Clubhouse {
     if (on && (this.puff -= dt) <= 0) { this.puff = 0.12; this.g.puffDust(HQ.x + rnd(-4.5, 3), DECK + rnd(2.6, 4.2), HQ.z + HQ.d / 2 + 0.4); }
     this.flames.forEach((f, i) => {
       f.visible = on;
-      if (on) { const k = Math.min(1, this.burn / 6), t = this.g.time * 11 + i * 2.1; f.scale.set(k * (0.9 + Math.sin(t) * 0.2), k * (1 + Math.sin(t * 1.7) * 0.3), k); }
+      if (on) { const k = Math.min(1, this.burn / 6), t = this.g.time * 11 + i * 2.1; f.scale.set(k, k * (1 + Math.sin(t * 0.4) * 0.12), k); f.rotation.y = this.g.env.azimuth; }
     });
   }
 }

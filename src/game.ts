@@ -51,7 +51,7 @@ export class Tourist extends Agent {
 
 export type RunnerState = 'idle' | 'toPile' | 'haul' | 'toStash' | 'deliver' | 'toBoat' | 'aboard';
 export class Runner extends Agent { state: RunnerState = 'idle'; buyer: Agent | null = null; }
-export class Enforcer extends Agent { hp = 100; foe: Agent | null = null; rally = 0; down = 0; seat = Math.random(); name = ''; dmg = 1; tough = 1; hurt = 0; job = false; }
+export class Enforcer extends Agent { hp = 100; foe: Agent | null = null; rally = 0; down = 0; seat = Math.random(); name = ''; dmg = 1; tough = 1; hurt = 0; job = false; post = -1; }
 /** Decides which package a runner carries and what it sells for. */
 export interface Dealer { ready(): number; take(r: Runner): void; sell(r: Runner): number; back(r: Runner): void }
 

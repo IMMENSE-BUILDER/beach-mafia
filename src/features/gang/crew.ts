@@ -6,7 +6,7 @@ import { enforcerLook, runnerLook } from '../../people';
 import { clamp, money, pick, rnd } from '../../util';
 import './gang.css';
 
-export interface Profile { name: string; nick: string; kind: 'enforcer' | 'runner'; traits: string[]; xp: number; level: number; injury: number; loyalty: number; look: Look; jobs: number }
+export interface Profile { name: string; nick: string; kind: 'enforcer' | 'runner'; traits: string[]; xp: number; level: number; injury: number; loyalty: number; look: Look; jobs: number; /** Parcel they guard, or -1 to patrol every front. */ post: number }
 const FIRST = ['Bruno', 'Jack', 'Marcus', 'Ray', 'Sal', 'Vince', 'Dante', 'Leo', 'Nico', 'Tommy', 'Gus', 'Frank', 'Enzo', 'Carlo', 'Mateo', 'Rico', 'Ivan', 'Paulie', 'Otis', 'Hector', 'Luca', 'Milo', 'Dario', 'Felix'];
 const NICK = ['Anchor', 'Knuckles', 'Tides', 'Two-Tone', 'Bricks', 'Sandman', 'Lucky', 'Hook', 'Ledger', 'Bulldog', 'Slim', 'Gator', 'Copper', 'Dice', 'Harbor', 'Smokes', 'Driftwood', 'Pockets', 'Bell', 'Sunday'];
 const TRAITS: Record<string, { name: string; tip: string; for: string }> = {
@@ -56,7 +56,7 @@ export class Crew {
     }
     const used = new Set([...this.book.values(), ...this.pending].flatMap((p) => [p.name, p.nick]));
     const free = (l: string[]) => { const f = l.filter((n) => !used.has(n)); return pick(f.length ? f : l); };
-    const p: Profile = { name: free(FIRST), nick: free(NICK), kind, traits: [this.trait(kind, [])], xp: 0, level: 1, injury: 0, loyalty: 60, look: { ...a.body.look }, jobs: 0 };
+    const p: Profile = { name: free(FIRST), nick: free(NICK), kind, traits: [this.trait(kind, [])], xp: 0, level: 1, injury: 0, loyalty: 60, look: { ...a.body.look }, jobs: 0, post: -1 };
     if (a instanceof Enforcer) a.name = p.name;
     return p;
   }
@@ -92,6 +92,7 @@ export class Crew {
       const p = this.of(e), T = p.traits;
       p.injury = Math.max(0, p.injury - dt);
       e.hurt = p.injury;
+      e.post = p.post ?? -1;
       e.dmg = (1 + (p.level - 1) * 0.09) * (0.86 + p.loyalty / 430) * (T.includes('brawler') ? 1.25 : 1) * (T.includes('hothead') ? 1.4 : 1);
       e.tough = (1 + (p.level - 1) * 0.08) * (T.includes('jaw') ? 1.33 : 1) * (T.includes('hothead') ? 0.83 : 1);
       e.gait = 1.6 * (T.includes('quick') ? 1.2 : 1) * (p.injury > 0 ? 0.6 : 1);
@@ -174,18 +175,19 @@ export function crew(g: Game): Feature {
             <div class="tags">${traitTags(p)}</div>
             <div class="bar2"><span>Experience</span><i><u style="width:${p.level >= MAX ? 100 : Math.round((p.xp / nx) * 100)}%"></u></i></div>
             <div class="bar2 loy"><span>Loyalty</span><i><u style="width:${Math.round(p.loyalty)}%;${p.loyalty < 25 ? 'background:var(--dirty)' : ''}"></u></i></div>
-            <div class="two"><button data-act="f:crew:bonus:${i}" data-d="400" ${p.loyalty >= 98 ? 'disabled' : ''}>Bonus $400</button>${tab === 'enforcer' ? (hurt ? `<button data-act="f:crew:doctor:${i}" data-c="350">Doctor $350</button>` : `<button data-act="f:crew:train:${i}" data-c="${300 * p.level}" ${p.level >= MAX ? 'disabled' : ''}>Train ${money(300 * p.level)}</button>`) : ''}<button data-act="f:crew:find:${i}">Find</button></div></div>`;
+            <div class="two"><button data-act="f:crew:bonus:${i}" data-d="400" ${p.loyalty >= 98 ? 'disabled' : ''}>Bonus $400</button>${tab === 'enforcer' ? (hurt ? `<button data-act="f:crew:doctor:${i}" data-c="350">Doctor $350</button>` : `<button data-act="f:crew:train:${i}" data-c="${300 * p.level}" ${p.level >= MAX ? 'disabled' : ''}>Train ${money(300 * p.level)}</button>`) : ''}<button data-act="f:crew:find:${i}">Find</button></div>${tab === 'enforcer' ? `<div class="posts"><span>Guards</span><button data-act="f:crew:post:${i}:-1" class="${p.post < 0 ? 'on' : ''}" title="Walks between your fronts">All</button>${g.parcels.map((q) => `<button data-act="f:crew:post:${i}:${q.id}" class="${p.post === q.id ? 'on' : ''}" title="Parcel ${q.id + 1} from the west">${q.id + 1}</button>`).join('')}</div>` : ''}</div>`;
         });
         return h + `<button class="go" data-act="f:crew:hire" data-d="${tab === 'enforcer' ? 800 : 500}">Hire ${tab === 'enforcer' ? 'an enforcer for $800' : 'a runner for $500'} dirty</button>`;
       },
       act(s) {
-        const [k, v] = s.split(':'), a = list()[Number(v)];
+        const [k, v, w] = s.split(':'), a = list()[Number(v)];
         if (k === 'tab') tab = v as typeof tab;
         else if (k === 'hire') { if (tab === 'enforcer') g.hireEnforcer(); else g.hireRunner(); }
         else if (!a) return;
         else if (k === 'bonus') { if (g.spend(0, 400)) { c.mood(a, 18); g.sfx.play('bribe'); } }
         else if (k === 'doctor') { if (g.spend(350, 0)) { c.of(a).injury = 0; (a as Enforcer).hp = 100; g.sfx.play('hire'); } }
         else if (k === 'train') { if (g.spend(300 * c.of(a).level, 0)) c.xp(a, 30); }
+        else if (k === 'post') { c.of(a).post = Number(w); a.wait = 0; if (!(a as Enforcer).job && !(a as Enforcer).foe) a.path = []; }
         else if (k === 'find') g.env.goal.set(clamp(a.x, -96, 96), 1, clamp(a.z, -46, 124));
       },
     },

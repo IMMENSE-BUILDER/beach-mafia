@@ -14,7 +14,7 @@ import './gang.css';
 const BOSS = { name: 'Silvio Corrado', nick: 'The Heron', crew: 'Red Tide' };
 const LIEUTENANTS = ['Nails Moretti', 'Big Otto', 'Lupo', 'Marta Vega', 'Pesca', 'Dry Dock', 'Cruz', 'The Twin'];
 const bossLook = (): Look => ({ skin: 0xd8a47c, hair: 0xc8c4bc, longHair: false, torso: 0xf2ece0, upperArm: 0xf2ece0, foreArm: 0xf2ece0, hips: 0xf2ece0, thigh: 0xf2ece0, shin: 0xf2ece0, shoe: 0x5a1a18, female: false, band: null, suit: true, glasses: true, hat: 'none', hatColor: 0xffffff, scale: 1.24 });
-const BOSS_HP = 560;
+const BOSS_HP = 720;
 const TAUNTS = ['You walked a long way to lose, says Corrado.', 'This coast was mine before you had a boat, says Corrado.', 'Bring more men next time, says Corrado.'];
 
 interface Job { kind: 'raid' | 'sabotage' | 'boss'; stage: 'march' | 'work' | 'brawl' | 'home'; team: Enforcer[]; foes: Rival[]; left: number; spawnT: number; t: number; boss: Rival | null; slam: number; backup: boolean; total: number }
@@ -22,7 +22,7 @@ type Phase = 'war' | 'won';
 
 export function war(g: Game): Feature {
   const inf = [22, 16, 8, 12, 30, 58];
-  let phase: Phase = 'war', strength = 100, calm = 0, truce = false, demand = 0, job: Job | null = null, wins = 0, feuds = 0;
+  let phase: Phase = 'war', strength = 100, calm = 0, truce = false, demand = 0, job: Job | null = null, wins = 0, feuds = 0, grudge = 0;
   const picked = new Set<Enforcer>();
   const hq = new Clubhouse(g), crew = () => crewOf(g)!;
   const parcelAt = (x: number) => clamp(Math.floor((x + 96) / 32), 0, 5);
@@ -49,7 +49,7 @@ export function war(g: Game): Feature {
     crew().of(e).jobs++;
     if (r.guard) return;
     shift(parcelAt(r.x), -6);
-    strength = Math.max(20, strength - 2);
+    strength = Math.min(strength, Math.max(20, strength - 2));
   };
   ev.onHurt = (e) => { if (job?.team.includes(e)) crew().injure(e, rnd(110, 170)); else if (Math.random() < 0.35) crew().injure(e, rnd(50, 80)); };
   g.on('turf', ({ id }) => shift(id, -14));
@@ -58,6 +58,7 @@ export function war(g: Game): Feature {
   const quiet = () => phase === 'won' || calm > 0;
   const tributeCost = () => Math.round((900 + g.day * 220 + strength * 6) / 50) * 50;
   const truceCost = () => Math.round((3500 + strength * 25 + g.day * 150) / 100) * 100;
+  const guards = () => 3 + Math.round(strength / 25);
   const ready = (e: Enforcer) => e.down <= 0 && e.hurt <= 0 && e.hp > 30 && !e.job;
   const chosen = () => g.enforcers.filter((e) => picked.has(e) && ready(e));
 
@@ -78,22 +79,22 @@ export function war(g: Game): Feature {
     if (job) return;
     if (!team.length) return void g.hooks.toast('Choose at least one enforcer who is fit to fight.', 'warn');
     if (truce) { truce = false; calm = 0; shiftAll(5); g.hooks.toast('You broke the truce.', 'bad'); }
-    team.forEach((e, i) => { e.job = true; e.foe = null; e.run = true; e.goTo(98.5 + (i % 4) * 1.7 - (kind === 'sabotage' ? 4 : 0), -11.4 + Math.floor(i / 4) * 1.6); });
-    const n = 2 + Math.round(strength / 25);
+    team.forEach((e, i) => { e.job = true; e.foe = null; e.run = true; e.goTo(96.5 + (i % 4) * 1.8 - (kind === 'sabotage' ? 4 : 0), -11.4 + Math.floor(i / 4) * 1.6); });
+    const n = guards();
     job = { kind, stage: 'march', team, foes: [], left: kind === 'boss' ? 2 : kind === 'raid' ? n : 0, spawnT: 0, t: 0, boss: null, slam: 5, backup: false, total: kind === 'boss' ? 3 : n };
     g.hooks.toast(kind === 'sabotage' ? 'Your team is heading for the clubhouse fuel store.' : `${team.length} enforcer${team.length > 1 ? 's are' : ' is'} heading for the Red Tide clubhouse.`, 'info');
     g.sfx.play('hire');
     if (kind !== 'sabotage') look();
   };
-  const look = () => { if (g.crime.piloting) return; g.env.goal.set(94, 1, -14); g.env.viewGoal = 34; };
+  const look = () => { if (g.crime.piloting) return; g.env.goal.set(100, 1, -17); g.env.viewGoal = 27; };
   const spawn = (boss: boolean) => {
     const r = new Rival(boss ? bossLook() : rivalLook(), HQ.door[0] + rnd(-1, 1), HQ.door[1], g.nav);
     r.guard = true;
     r.state = 'guard';
     r.boss = boss;
     r.gait = boss ? 1.5 : 1.7;
-    r.hp = boss ? BOSS_HP : 72 + strength * 0.25;
-    r.dmg = boss ? 1.7 : 0.8;
+    r.hp = boss ? BOSS_HP : 82 + strength * 0.3;
+    r.dmg = boss ? 2 : 1.05;
     r.body.bat = !boss && Math.random() < 0.4;
     g.add(r);
     ev.rivals.push(r);
@@ -119,7 +120,7 @@ export function war(g: Game): Feature {
   };
   const victory = () => {
     phase = 'won';
-    demand = 0; calm = 0; truce = false;
+    demand = 0; calm = 0; truce = false; grudge = 0;
     g.dirty += 25000;
     for (const e of job!.team) crew().mood(e, 20);
     lookout.forEach((a) => (a.body.hidden = true));
@@ -130,6 +131,16 @@ export function war(g: Game): Feature {
     g.env.shake = 1.2;
   };
 
+  /** Keeps a crowd of fighters from standing inside each other. */
+  const spread = (all: Agent[], dt: number) => {
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+      const a = all[i], b = all[k], dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01;
+      if (d > 1.15) continue;
+      const f = (((1.15 - d) / d) * dt) * 2.4, ux = dx * f - dz * f * 0.4, uz = dz * f + dx * f * 0.4;
+      if (g.nav.ok(a.x + ux, a.z + uz)) { a.body.x += ux; a.body.z += uz; }
+      if (g.nav.ok(b.x - ux, b.z - uz)) { b.body.x -= ux; b.body.z -= uz; }
+    }
+  };
   const runJob = (dt: number) => {
     const j = job!;
     j.t += dt;
@@ -153,6 +164,7 @@ export function war(g: Game): Feature {
         strength = Math.max(8, strength - 16);
         shiftAll(-3); shift(5, -6);
         hq.burn = 45;
+        grudge = 50;
         hq.show(true, false);
         for (const e of j.team) crew().xp(e, 22);
         g.addHeat(3);
@@ -190,12 +202,13 @@ export function war(g: Game): Feature {
       e.foe = alive.length ? alive.reduce((a, b) => (dist(a.x, a.z, e.x, e.z) + g.enforcers.filter((q) => q.foe === a).length * 2 <= dist(b.x, b.z, e.x, e.z) + g.enforcers.filter((q) => q.foe === b).length * 2 ? a : b)) : null;
       if (!e.foe) { e.step(dt); e.run = false; e.body.pose = 'idle'; }
     }
+    spread([...j.team, ...alive], dt);
     const b = j.boss;
     if (b && b.hp > 0) {
       if ((j.slam -= dt) <= 0) {
         j.slam = 6.5;
         let hit = 0;
-        for (const e of j.team) if (dist(e.x, e.z, b.x, b.z) < 3.2) { e.hp -= 11 / e.tough; hit++; }
+        for (const e of j.team) if (dist(e.x, e.z, b.x, b.z) < 3.2) { e.hp -= 14 / e.tough; hit++; }
         if (hit) { g.env.shake = 0.9; g.sfx.play('thud'); g.hooks.float(b.x, b.body.y + 2.6, b.z, 'Slam', 'bad'); for (let i = 0; i < 8; i++) g.puffDust(b.x + rnd(-1.4, 1.4), b.body.y + 0.2, b.z + rnd(-1.4, 1.4)); }
       }
       if (!j.backup && b.hp < BOSS_HP / 2) { j.backup = true; j.left += 2; g.hooks.toast('Corrado is calling in the last of his crew.', 'warn'); }
@@ -209,7 +222,7 @@ export function war(g: Game): Feature {
     }
     if (!b && !alive.length && j.left <= 0) {
       const raid = j.kind === 'raid';
-      if (raid) { strength = Math.max(8, strength - 32); shiftAll(-7); wins++; }
+      if (raid) { strength = Math.max(8, strength - 32); shiftAll(-7); wins++; grudge = 60; }
       const loot = Math.round((raid ? 1800 : 400) + rnd(900));
       g.dirty += loot;
       hq.show(true, false);
@@ -280,6 +293,12 @@ export function war(g: Game): Feature {
           shift(i, v * per);
         }
       }
+      if (grudge > 0 && !job && !quiet() && !ev.rivals.length && (grudge -= dt) <= 0) {
+        ev.peace = false;
+        ev.extra = 1;
+        ev.startRivals();
+        g.hooks.toast('Red Tide is hitting back.', 'bad');
+      }
       if (job) runJob(dt);
       if (phase === 'war') {
         for (const a of lookout) { a.body.y = 2; a.body.pose = 'idle'; }
@@ -288,12 +307,12 @@ export function war(g: Game): Feature {
       hq.update(dt);
     },
     frame(real) { if ((hudT += real) > 0.12) { hudT = 0; drawHud(); } },
-    save: () => ({ inf: inf.map((v) => Math.round(v * 10) / 10), phase, strength, calm, truce, demand, wins, feuds, hit: strength < 80 }),
+    save: () => ({ inf: inf.map((v) => Math.round(v * 10) / 10), phase, strength, calm, truce, demand, wins, feuds, grudge, hit: strength < 80 }),
     load(d) {
       if (!d) return;
       if (job) goHome();
       d.inf?.forEach((v: number, i: number) => (inf[i] = v));
-      phase = d.phase ?? 'war'; strength = d.strength ?? 100; calm = d.calm ?? 0; truce = !!d.truce; demand = d.demand ?? 0; wins = d.wins ?? 0; feuds = d.feuds ?? 0;
+      phase = d.phase ?? 'war'; strength = d.strength ?? 100; calm = d.calm ?? 0; truce = !!d.truce; demand = d.demand ?? 0; wins = d.wins ?? 0; feuds = d.feuds ?? 0; grudge = d.grudge ?? 0;
       const won = phase === 'won';
       hq.show(!!d.hit, won);
       lookout.forEach((a) => (a.body.hidden = won));
@@ -307,7 +326,7 @@ export function war(g: Game): Feature {
         const st = Math.round(strength), word = st > 75 ? 'Strong' : st > 45 ? 'Shaken' : st > 35 ? 'Weak' : 'Exposed';
         let h = `<div class="box mem foe"><div class="mh">${portrait(don.body.look, '#4a1c1c')}<div><b>${BOSS.name}</b><span>${BOSS.nick}, head of ${BOSS.crew}</span><em class="${phase === 'won' ? 'g' : 'r'}">${phase === 'won' ? 'Driven out' : truce ? 'Truce' : calm > 0 ? 'Paid off' : 'At war with you'}</em></div></div>
           ${phase === 'won' ? '<p class="gnote">The war is over. Shakedowns have stopped and your fronts earn 8% more.</p>' : `<div class="bar2 foe"><span>Strength</span><i><u style="width:${st}%"></u></i><b>${word}</b></div><p class="gnote">With him: ${LIEUTENANTS.slice(0, 2 + Math.round(st / 25)).join(', ')}.</p>`}</div>
-          <div class="box"><h4>Red Tide influence</h4>${map()}<p class="gnote">${phase === 'won' ? 'Their hold on the coast is fading.' : 'Fronts, enforcers and security offices push it down. High influence on your turf cuts income and draws shakedowns.'}</p></div>`;
+          <div class="box"><h4>Red Tide influence</h4>${map()}<p class="gnote">${phase === 'won' ? 'The coast is free of them.' : 'Fronts, enforcers and security offices push it down. High influence on your turf cuts income and draws shakedowns.'}</p></div>`;
         if (phase === 'won') return h;
         const days = calm > 0 ? `${Math.max(1, Math.round(calm / 15))} hours left` : '';
         h += `<div class="box"><h4>Talk</h4>${demand > 0 ? `<p class="y">Corrado demands ${money(demand)} today.</p>` : ''}${days ? `<p class="gnote">No shakedowns. ${days}.</p>` : ''}
@@ -318,9 +337,9 @@ export function war(g: Game): Feature {
         if (job) h += `<p>${job.stage === 'march' ? 'Your team is on the way.' : job.stage === 'work' ? 'Your team is setting the fire.' : 'The fight is on.'}</p><div class="two"><button data-act="f:war:look">Watch</button><button data-act="f:war:retreat">Call them back</button></div>`;
         else {
           h += list.length ? `<div class="team">${list.map((e, i) => { const p = crew().of(e), ok = ready(e); return `<button data-act="f:war:pick:${i}" class="${picked.has(e) && ok ? 'on' : ''}" ${ok ? '' : 'disabled'} title="${p.name}, level ${p.level}">${portrait(p.look, '#263c50')}<span>${ok ? p.name : p.injury > 0 ? 'Injured' : 'Resting'}</span></button>`; }).join('')}</div>` : '<p class="gnote">Hire enforcers to strike back.</p>';
-          const n = chosen().length, boss = st <= 35, guards = 2 + Math.round(st / 25);
+          const n = chosen().length, boss = st <= 35;
           h += `<div class="two"><button data-act="f:war:sabotage" ${n ? '' : 'disabled'} title="Set fire to the fuel store. Works best at night.">Sabotage</button><button class="go" data-act="f:war:${boss ? 'boss' : 'raid'}" ${n ? '' : 'disabled'}>${boss ? 'Face Corrado' : 'Attack'}</button></div>
-            <p class="gnote">${boss ? 'He has two guards left and hits hard. Bring everyone.' : `Expect ${guards} guards. Each win weakens Corrado until he has to fight you himself.`} ${n} chosen.</p>`;
+            <p class="gnote">${boss ? 'He has two guards left and hits hard. Bring everyone.' : `Expect ${guards()} guards. Each win weakens Corrado until he has to fight you himself.`} ${n} chosen.</p>`;
         }
         return h + `<button data-act="f:war:look">Show the clubhouse</button></div>`;
       },

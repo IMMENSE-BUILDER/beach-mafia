@@ -158,10 +158,10 @@ export class Events {
           e.path = []; e.run = false;
           e.face(f.x, f.z);
           e.body.pose = 'fight';
-          f.hp -= dt * (13 + g.of('security').reduce((s, b) => s + b.level * 2, 0));
+          f.hp -= dt * g.mod('enforcerDamage') * (13 + g.of('security').reduce((s, b) => s + b.level * 2, 0));
           if (f.foe === e) e.hp -= dt * 7.5;
           if ((f.swing -= dt) <= 0) { f.swing = rnd(0.4, 0.8); g.sfx.play('punch'); }
-          if (f.hp <= 0) { f.state = 'down'; f.down = 3.5; f.foe = null; e.foe = null; g.hooks.float(f.x, f.body.y + 2.3, f.z, 'Rival down', 'clean'); }
+          if (f.hp <= 0) { f.state = 'down'; f.down = 3.5; f.foe = null; e.foe = null; g.hooks.float(f.x, f.body.y + 2.3, f.z, 'Rival down', 'clean'); g.emit('rivalDown', {}); }
           if (e.hp <= 0) { e.down = 18; e.foe = null; f.foe = null; g.hooks.toast(`${e.name} was knocked down.`, 'bad'); }
         }
         continue;
@@ -302,6 +302,7 @@ export class Events {
       g.scandal = Math.min(1.5, g.scandal + 0.5);
       g.hooks.toast(r.seized ? `The raid is over. ${r.seized} crates seized.` : 'The raid is over. They found nothing.', r.seized ? 'bad' : 'good');
       this.endRaid();
+      g.emit('raidEnd', { seized: r.seized });
       g.hooks.changed();
     }
     if (r.leaving && r.t <= 0) {

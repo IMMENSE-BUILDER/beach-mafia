@@ -41,6 +41,7 @@ export class UI implements Hooks {
   private base!: HTMLCanvasElement;
   private floats: { el: HTMLElement; p: THREE.Vector3; t: number }[] = [];
   private menu = false;
+  private sheet: string | null = null;
   onQuality: () => void = () => {};
   onStart: () => void = () => {};
 
@@ -69,6 +70,7 @@ export class UI implements Hooks {
         <div class="tools"><button data-act="rot:-1" title="Rotate left (Q)">${ic(RotateCw, 'flip')}</button><button data-act="rot:1" title="Rotate right (E)">${ic(RotateCw)}</button><button data-act="mute" id="mute" title="Mute (M)"></button><button data-act="menu" title="Settings">${ic(Settings)}</button></div>
       </section>
       <div id="menu" class="glass" hidden></div>
+      <nav id="strip" hidden></nav><aside id="sheet" class="glass" hidden></aside>
       <div id="build" class="hint" hidden></div>
       <footer class="dock" hidden><div id="run"></div><nav class="tabs glass"></nav><div class="cards glass" id="cards"></div></footer>
       <div id="title"><div class="card"><h1>Beach Mafia</h1><p id="load">Building the coast…</p></div></div>`;
@@ -95,7 +97,7 @@ export class UI implements Hooks {
   start() {
     document.getElementById('title')!.classList.add('off');
     setTimeout(() => document.getElementById('title')?.remove(), 700);
-    this.root.querySelectorAll<HTMLElement>('header,.mini,footer,#goal').forEach((e) => (e.hidden = false));
+    this.root.querySelectorAll<HTMLElement>('header.bar,.mini,footer,#goal,#strip').forEach((e) => (e.hidden = false));
     this.root.classList.add('in');
     this.onStart();
     this.changed();
@@ -136,6 +138,8 @@ export class UI implements Hooks {
       case 'dispatch': g.crime.dispatch(); break;
       case 'order': if (!g.crime.bigOrder && g.spend(0, 1500)) { g.crime.bigOrder = true; this.toast('Four extra crates are coming with the next drop.', 'good'); } break;
       case 'reserve': { const o = [0, 2500, 5000, 10000, 25000]; g.reserve = o[(o.indexOf(g.reserve) + 1) % o.length]; break; }
+      case 'sheet': { const next = this.sheet === v ? null : v; this.close(); this.sheet = next; break; }
+      case 'f': g.features.find((f) => f.id === v)?.panel?.act?.(a.split(':').slice(2).join(':')); break;
       case 'turf': if (this.parcel && g.buyParcel(this.parcel)) this.close(); break;
     }
     this.changed();
@@ -146,10 +150,10 @@ export class UI implements Hooks {
     c.takeWheel();
     this.changed();
   }
-  inspect(b: Building) { this.parcel = null; this.sel = b; this.pl.select(b); this.changed(); }
+  inspect(b: Building) { this.parcel = null; this.sheet = null; this.sel = b; this.pl.select(b); this.changed(); }
   offer(p: Parcel) { this.close(); this.parcel = p; this.changed(); }
-  close() { this.sel = null; this.parcel = null; this.menu = false; this.pl.select(null); this.changed(); }
-  get busy() { return !!(this.sel || this.parcel || this.menu); }
+  close() { this.sel = null; this.parcel = null; this.menu = false; this.sheet = null; this.pl.select(null); this.changed(); }
+  get busy() { return !!(this.sel || this.parcel || this.menu || this.sheet); }
 
   // ---------- hooks ----------
   toast(msg: string, tone: Tone = 'info') {
@@ -182,8 +186,16 @@ export class UI implements Hooks {
     this.root.querySelector<HTMLElement>('#inspect')!.hidden = !(this.sel || this.parcel);
     this.html('#menu', `<h3>Settings</h3><label>Graphics quality</label><div class="seg">${(['high', 'medium', 'low'] as const).map((q) => `<button data-act="quality:${q}" class="${this.g.env.quality === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div><p>Lower this if the frame rate drops.</p>`);
     this.root.querySelector<HTMLElement>('#menu')!.hidden = !this.menu;
+    this.panels();
     this.html('#mute', ic(this.g.sfx.muted ? VolumeX : Volume2));
     this.live();
+  }
+  private panels() {
+    const list = this.g.features.filter((f) => f.panel);
+    this.html('#strip', list.map((f) => { const b = f.panel!.badge?.(); return `<button data-act="sheet:${f.id}" class="${this.sheet === f.id ? 'on' : ''}" title="${f.panel!.title}">${ic(f.panel!.icon)}${b ? `<em>${b}</em>` : ''}</button>`; }).join(''));
+    const p = list.find((f) => f.id === this.sheet)?.panel, box = this.root.querySelector<HTMLElement>('#sheet')!;
+    box.hidden = !p;
+    if (p) this.html('#sheet', `<header><h3>${p.title}</h3><button data-act="close" aria-label="Close">${ic(X)}</button></header><div class="body">${p.html()}</div>`);
   }
   private html(q: string, h: string) {
     if (this.cache.get(q) === h) return;
@@ -199,7 +211,7 @@ export class UI implements Hooks {
     if (!t) return '';
     if (t === 'fronts' || t === 'syndicate') {
       const list = (Object.keys(DEFS) as BType[]).filter((k) => DEFS[k].legit === (t === 'fronts'));
-      let h = list.map((k) => { const D = DEFS[k]; return this.card(`build:${k}`, `<img src="${this.thumbs[k] ?? ''}" alt="">`, D.name, money(D.cost) + (D.legit ? '' : ' dirty'), D.legit ? { c: D.cost } : { d: D.cost }, `${D.blurb} Builds on ${D.zones.map((z) => (z === 'alley' ? 'back alley' : z)).join(', ')}.`, this.pl.type === k); }).join('');
+      let h = list.map((k) => { const D = DEFS[k]; return this.card(`build:${k}`, `<img src="${this.thumbs[k] ?? ''}" alt="">`, D.name, money(g.buildCost(k)) + (D.legit ? '' : ' dirty'), D.legit ? { c: g.buildCost(k) } : { d: g.buildCost(k) }, `${D.blurb} Builds on ${D.zones.map((z) => (z === 'alley' ? 'back alley' : z)).join(', ')}.`, this.pl.type === k); }).join('');
       if (t === 'syndicate') h += this.card('order', ic(Boxes), g.crime.bigOrder ? 'Bigger drop ordered' : 'Order a bigger drop', '$1,500 dirty', { d: 1500 }, 'Adds four crates to the next midnight drop.', g.crime.bigOrder);
       if (t === 'syndicate') h += this.card('reserve', ic(PiggyBank), 'Dirty cash reserve', g.reserve ? money(g.reserve) : 'Off', { d: 0 }, 'Your fronts stop laundering at this amount, so you can save for syndicate buildings. Click to change it.', g.reserve > 0);
       return h;
@@ -354,6 +366,7 @@ export class UI implements Hooks {
     this.t = 0;
     if (this.sel && !this.g.buildings.includes(this.sel)) this.close();
     this.context();
+    this.panels();
     this.live();
     this.drawMini();
   }

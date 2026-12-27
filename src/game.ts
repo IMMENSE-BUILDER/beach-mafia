@@ -12,6 +12,8 @@ import type { World } from './world';
 import type { Sfx } from './audio';
 import { Crime } from './crime';
 import { Events } from './events';
+import type { Feature, GameEvents, ModKey } from './feature';
+import { FEATURES } from './features';
 import { jetski } from './vehicles';
 
 export interface Building {
@@ -98,7 +100,8 @@ export class Game {
   private hash = new Map<number, Agent[]>();
   private smoke: { m: THREE.Sprite; t: number; b: Building; i: number }[] = [];
   private smokeTex: THREE.Texture;
-  hourFired = -1;
+  features: Feature[] = [];
+  private bus: { [K in keyof GameEvents]?: ((e: GameEvents[K]) => void)[] } = {};
 
   constructor(public env: Env, public mats: Mats, public world: World, public water: Water, public hooks: Hooks, public sfx: Sfx) {
     this.people = new People(env.scene, mats);
@@ -124,8 +127,15 @@ export class Game {
     this.smokeTex = new THREE.CanvasTexture(c);
     this.crime = new Crime(this);
     this.events = new Events(this);
+    this.features = FEATURES.map((make) => make(this));
     for (let i = 0; i < 26; i++) this.spawnTourist(true);
   }
+
+  // ---------- features ----------
+  on<K extends keyof GameEvents>(k: K, fn: (e: GameEvents[K]) => void) { ((this.bus[k] ??= []) as ((e: GameEvents[K]) => void)[]).push(fn); }
+  emit<K extends keyof GameEvents>(k: K, e: GameEvents[K]) { for (const fn of (this.bus[k] ?? []) as ((e: GameEvents[K]) => void)[]) fn(e); }
+  mod(k: ModKey) { return this.features.reduce((v, f) => v * (f.mods?.()[k] ?? 1), 1); }
+  buildCost(t: BType) { return Math.round((DEFS[t].cost * this.mod('buildCost')) / 50) * 50; }
 
   // ---------- helpers ----------
   get isNight() { return this.hour >= 20 || this.hour < 6; }
@@ -140,6 +150,7 @@ export class Game {
   }
   addHeat(v: number, why?: string) {
     const o = this.heat;
+    v *= v > 0 ? this.mod('heat') : 1;
     this.heat = clamp(this.heat + v, 0, 100);
     if (why && v >= 3) this.hooks.toast(`${why}: heat +${Math.round(v)}%`, 'bad');
     if (o < 40 && this.heat >= 40) this.hooks.toast('Heat is above 40%. Auditors may visit.', 'warn');
@@ -189,7 +200,8 @@ export class Game {
   place(t: BType, x: number, z: number, rot: number) {
     const D = DEFS[t], why = this.check(t, x, z, rot);
     if (why) { this.hooks.toast(why + '.', 'bad'); this.sfx.play('deny'); return null; }
-    if (!this.spend(D.legit ? D.cost : 0, D.legit ? 0 : D.cost)) return null;
+    const cost = this.buildCost(t);
+    if (!this.spend(D.legit ? cost : 0, D.legit ? 0 : cost)) return null;
     const w = rot % 2 ? D.d : D.w, d = rot % 2 ? D.w : D.d;
     const b: Building = {
       id: this.nextId++, type: t, level: 1, x, z, y: walkY(x, z), rot, w, d, model: null as never, node: new THREE.Group(),
@@ -208,6 +220,7 @@ export class Game {
     this.sfx.play('build');
     for (let i = 0; i < 14; i++) this.puffDust(x + rnd(-w / 2, w / 2), b.y + 0.3, z + rnd(-d / 2, d / 2));
     this.hooks.toast(`${D.name} is open.`, 'good');
+    this.emit('place', { type: t });
     this.hooks.changed();
     return b;
   }
@@ -229,6 +242,7 @@ export class Game {
     this.dress(b);
     this.sfx.play('build');
     this.hooks.toast(`${D.name} is now level ${b.level}.`, 'good');
+    this.emit('upgrade', { type: b.type, level: b.level });
     this.hooks.changed();
   }
   demolish(b: Building) {
@@ -260,6 +274,7 @@ export class Game {
     p.owned = true;
     this.sfx.play('fanfare');
     this.hooks.toast('Turf expanded. New lots are open for building.', 'good');
+    this.emit('turf', { id: p.id });
     this.hooks.changed();
     return true;
   }
@@ -291,7 +306,7 @@ export class Game {
     if (this.runners.length >= this.runnerCap) return void this.hooks.toast('No room for more runners. Build or upgrade a Smuggling Pier Dock.', 'warn');
     if (!this.spend(0, HIRE.runner)) return;
     const r = new Runner(runnerLook(), ...this.entry(), this.nav);
-    r.gait = 2.7;
+    r.gait = 2.7 * this.mod('runnerSpeed');
     this.add(r);
     this.runners.push(r);
     r.goTo(24 + rnd(-2, 2), 54);
@@ -335,7 +350,7 @@ export class Game {
   }
   targetCrowd() {
     const h = this.hour, f = h >= 9 && h < 21 ? 1 : h >= 7 && h < 9 ? 0.75 : h >= 21 || h < 2 ? (this.of('nightclub').length ? 0.9 : 0.62) : 0.3;
-    return Math.min(125, (26 + this.rating * 9 + this.legit().length * 6) * f * (this.events.raid ? 0.4 : 1));
+    return Math.min(125, (26 + this.rating * 9 + this.legit().length * 6) * f * this.mod('crowd') * (this.events.raid ? 0.4 : 1));
   }
   private spawnTourist(spread = false) {
     let x: number, z: number;
@@ -508,12 +523,13 @@ export class Game {
     if (b.closed > 0) { b.closed -= dt; if (b.closed <= 0) { if (b.closedWhy === 'Vandalised') b.health = 60; this.hooks.toast(`${D.name} has reopened.`, 'info'); this.hooks.changed(); } return; }
     const t = b.queue[0];
     if (!t || t.moving || !t.inLine || t.slot !== 0) return;
-    b.serve += dt * (1 + ready * 0.6 + (b.level - 1) * 0.25);
+    b.serve += dt * (1 + ready * 0.6 + (b.level - 1) * 0.25) * this.mod('service');
     if (b.serve < (b.type === 'nightclub' ? 3.6 : 4.6)) return;
     b.serve = 0;
-    const pay = Math.round(D.price * LEVEL_MULT[b.level - 1] * (t.budget > 700 ? 2 : 1) * rnd(0.85, 1.2));
+    const pay = Math.round(D.price * LEVEL_MULT[b.level - 1] * (t.budget > 700 ? 2 : 1) * rnd(0.85, 1.2) * this.mod('income'));
     this.clean += pay;
     b.earned += pay;
+    this.emit('sale', { type: b.type, amount: pay });
     b.sales += (pay * 60) / 40;
     t.budget -= pay * 0.7;
     t.visits++;
@@ -585,6 +601,7 @@ export class Game {
         if (r.buyer && !r.buyer.gone) {
           this.gainDirty(900, r.x, r.body.y + 2.4, r.z);
           this.sold++;
+          this.emit('delivery', { amount: 900 });
           this.addHeat(0.35);
           r.buyer.wait = 0;
         } else this.packs++;
@@ -594,6 +611,7 @@ export class Game {
     }
   }
   gainDirty(v: number, x: number, y: number, z: number) {
+    v = Math.round(v * this.mod('dirtyIncome'));
     this.dirty += v;
     this.hooks.float(x, y, z, '+' + money(v), 'dirty');
     this.sfx.play('dirty');
@@ -622,7 +640,7 @@ export class Game {
   }
 
   // ---------- money ----------
-  balanced(b: Building) { return Math.max(70 * b.level, b.sales) * DEFS[b.type].launder * (1 + b.staff.length * 0.1); }
+  balanced(b: Building) { return Math.max(70 * b.level, b.sales) * DEFS[b.type].launder * (1 + b.staff.length * 0.1) * this.mod('launder'); }
   aggFactor(a: number) { return a <= 50 ? a / 50 : 1 + ((a - 50) / 50) * 1.6; }
   washPlan(b: Building) {
     const j = this.balanced(b), rate = Math.min((LAUNDER_CAP[b.type] ?? 0) * [1, 1.7, 2.6][b.level - 1], j * this.aggFactor(b.agg));
@@ -648,7 +666,8 @@ export class Game {
   }
   private payday() {
     const clerks = this.buildings.reduce((s, b) => s + b.staff.length, 0);
-    const bill = clerks * WAGE.clerk + this.runners.length * WAGE.runner + this.enforcers.length * WAGE.enforcer;
+    let bill = clerks * WAGE.clerk + this.runners.length * WAGE.runner + this.enforcers.length * WAGE.enforcer;
+    bill = Math.round(bill * this.mod('wage'));
     if (!bill) return;
     if (this.clean >= bill) { this.clean -= bill; this.hooks.toast(`Wages paid: ${money(bill)}.`, 'info'); }
     else {
@@ -721,7 +740,7 @@ export class Game {
     if (dt > 0) {
       const was = this.hour;
       this.hour += dt / 15;
-      if (this.hour >= 24) { this.hour -= 24; this.day++; }
+      if (this.hour >= 24) { this.hour -= 24; this.day++; this.emit('day', { day: this.day }); }
       if (was < 6 && this.hour >= 6) this.payday();
       this.scandal = Math.max(0, this.scandal - dt / 90);
       const L = this.legit(), kinds = new Set(L.map((b) => b.type)).size;
@@ -747,11 +766,13 @@ export class Game {
       this.launder(dt);
       this.crime.update(dt);
       this.events.update(dt);
+      for (const f of this.features) f.update?.(dt);
       this.separate(dt, [...this.tourists, ...this.runners, ...this.enforcers, ...this.buyers, ...this.events.actors()]);
       this.updateSmoke(dt);
       this.world.update(dt);
       this.people.update(dt);
     }
+    for (const f of this.features) f.frame?.(real);
     this.pileMeshes.forEach((m, i) => (m.visible = i < this.pile));
     for (const b of this.buildings) {
       if (b.pop > 0) { b.pop = Math.max(0, b.pop - real * 2.2); const s = 1 + Math.sin(b.pop * Math.PI * 2) * 0.05 * b.pop; b.node.scale.set(1 / s, s * (1 - b.pop * b.pop * 0.35), 1 / s); }

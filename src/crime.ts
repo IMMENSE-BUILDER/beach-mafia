@@ -71,7 +71,7 @@ export class Crime {
   }
 
   get capacity() { return 3 + this.g.of('dock').reduce((s, b) => s + b.level, 0); }
-  get topSpeed() { return 15 + this.g.of('dock').reduce((s, b) => Math.max(s, b.level * 1.6), 0); }
+  get topSpeed() { return (15 + this.g.of('dock').reduce((s, b) => Math.max(s, b.level * 1.6), 0)) * this.g.mod('boatSpeed'); }
   get canLaunch() { return !this.piloting && this.crates.length > 0; }
   get canDispatch() { return !this.crew && this.crates.some((c) => !c.claimed); }
   get skiffCrates() { return this.skiff.cargo; }
@@ -110,6 +110,7 @@ export class Crime {
     const room = Math.max(0, this.g.pileCap - this.g.pile), n = Math.min(room, b.cargo);
     this.g.pile += n;
     this.g.collected += n;
+    this.g.emit('collect', { crates: n });
     if (n < b.cargo) this.g.hooks.toast('The pier is full. Some crates were lost.', 'warn');
     this.g.hooks.float(b.x - 3, DECK + 2.5, b.z, `+${n} crate${n === 1 ? '' : 's'}`, 'dirty');
     this.g.gainDirty(n * 250, b.x - 3, DECK + 4, b.z);
@@ -287,6 +288,7 @@ export class Crime {
           this.g.addHeat(dt * (who === 'boat' ? 5 : 3.2) * (eased ? 0.5 : 1));
           if (this.exposure > (eased ? 1.6 : 0.8)) {
             this.chase = who;
+            this.g.emit('spotted', {});
             this.g.hooks.toast(who === 'boat' ? 'Spotted! Race back to the pier.' : 'Your runner has been spotted.', 'bad');
             this.g.sfx.play('alarm');
           }
@@ -308,7 +310,7 @@ export class Crime {
     const h = this.g.hour;
     if (h >= 21 && h < 21.5 && !this.dropsTonight) {
       this.dropsTonight = true;
-      const n = 6 + this.g.of('dock').reduce((s, b) => s + b.level * 2, 0) + (this.bigOrder ? 4 : 0);
+      const n = Math.round((6 + this.g.of('dock').reduce((s, b) => s + b.level * 2, 0) + (this.bigOrder ? 4 : 0)) * this.g.mod('dropSize'));
       this.bigOrder = false;
       this.pending = Array.from({ length: n }, (_, i) => -62 + (i / (n - 1)) * 124 + rnd(-4, 4));
       this.trawler = boat(V.trawler(this.g.mats), -168, 128, Math.PI / 2);

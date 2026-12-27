@@ -101,7 +101,7 @@ export class Crew {
     for (const r of g.runners) {
       const p = this.of(r), w = this.was.get(r);
       r.gait = 2.7 * speed * (1 + (p.level - 1) * 0.04) * (p.traits.includes('quick') ? 1.2 : 1);
-      if (w !== r.state) { if (r.state === 'idle' && w === 'haul') this.xp(r, 5); else if (w === 'aboard') this.xp(r, 25); this.was.set(r, r.state); }
+      if (w !== r.state) { if (w === 'haul' && r.body.carry !== 'crate') this.xp(r, 5); else if (w === 'aboard') this.xp(r, 25); this.was.set(r, r.state); }
     }
     // A save that only restored buildings still gets its crew back.
     if (this.pending.length && (this.grace += dt) > 1) {
@@ -132,7 +132,7 @@ export const traitTags = (p: Profile) => p.traits.map((t) => `<i class="tag" tit
 export function crew(g: Game): Feature {
   const c = new Crew(g);
   CREWS.set(g, c);
-  let hour = g.hour, tab: 'enforcer' | 'runner' = 'enforcer';
+  let hour = g.hour, wait = 0, tab: 'enforcer' | 'runner' = 'enforcer';
   const list = () => (tab === 'enforcer' ? g.enforcers : g.runners) as (Enforcer | Runner)[];
   const leave = (a: Enforcer | Runner) => {
     const p = c.of(a);
@@ -147,7 +147,7 @@ export function crew(g: Game): Feature {
   return {
     id: 'crew',
     update(dt) {
-      c.update(dt);
+      if ((wait += dt) > 0.2) { c.update(wait); wait = 0; }
       if (hour < 6 && g.hour >= 6) {
         c.payday(g.clean > 50);
         for (const [a, p] of [...c.book]) if (p.loyalty < 12 && !p.traits.includes('loyal') && !(a instanceof Runner && a.state !== 'idle') && !(a instanceof Enforcer && a.job)) {

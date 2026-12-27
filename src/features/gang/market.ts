@@ -53,7 +53,7 @@ export function market(g: Game): Feature {
     ready: () => { sync(); return L.reduce((s, l) => s + (l.hold ? 0 : l.stock), 0); },
     take: (r) => {
       let best = -1;
-      L.forEach((l, i) => { if (l.stock > 0 && !l.hold && (best < 0 || price(i) / GOODS[i].base > price(best) / GOODS[best].base)) best = i; });
+      L.forEach((l, i) => { if (l.stock > 0 && !l.hold && (best < 0 || l.stock > L[best].stock)) best = i; });
       if (best < 0) best = L.findIndex((l) => l.stock > 0);
       if (best >= 0) { L[best].stock--; carrying.set(r, best); }
     },

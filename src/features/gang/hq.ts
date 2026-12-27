@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../../game';
 import { Kit, signMesh } from '../../kit';
-import { DECK } from '../../layout';
+import { DECK, ROAD_Y } from '../../layout';
 import * as P from '../../props';
 import { car } from '../../vehicles';
 import { U } from '../../materials';
@@ -22,6 +22,7 @@ export class Clubhouse {
   /** Seconds of fire left after a sabotage job. */
   burn = 0;
   private puff = 0;
+  private banners: THREE.Group[] = [];
 
   constructor(private g: Game) {
     const k = new Kit(), { w, d, roof } = HQ, fz = d / 2;
@@ -134,12 +135,27 @@ export class Clubhouse {
     ride.rotation.y = Math.PI / 2;
     this.group.add(ride);
 
+    // Red Tide flags along the road, one pair for each parcel they dominate.
+    const fk = new Kit();
+    for (const x of [-9, 9]) {
+      fk.cyl('metal', 0.05, 0.07, 5.2, x, 2.6, 0, 0x33383c, { seg: 7 });
+      fk.sphere('chrome', 0.1, x, 5.25, 0, 0xd8c08a);
+      fk.box('metal', 1.25, 0.05, 0.05, x + 0.6, 5, 0, 0x33383c);
+      fk.box('cloth', 1.1, 2.5, 0.02, x + 0.66, 3.7, 0, 0x9c1c1c);
+      fk.box('cloth', 1.12, 0.14, 0.03, x + 0.66, 2.7, 0, 0x1a1010);
+      fk.cyl('cloth', 0.3, 0.3, 0.04, x + 0.66, 3.9, 0, 0xf0e4cc, { rx: Math.PI / 2, seg: 18 });
+      fk.cyl('cloth', 0.2, 0.2, 0.06, x + 0.72, 3.94, 0, 0x9c1c1c, { rx: Math.PI / 2, seg: 18 });
+    }
+    const flag = fk.build(g.mats);
+    for (let i = 0; i < 6; i++) { const f = i ? flag.clone() : flag; f.position.set(i * 32 - 80, ROAD_Y, -28.9); f.visible = false; this.banners.push(f); g.env.scene.add(f); }
+
     this.group.position.set(HQ.x, DECK, HQ.z);
     g.env.scene.add(this.group);
     g.nav.setRect(98, -27, 110, -16, 1);
     this.show(false, false);
   }
 
+  flags(inf: number[]) { this.banners.forEach((f, i) => (f.visible = inf[i] > (f.visible ? 42 : 50))); }
   show(damaged: boolean, fallen: boolean) {
     this.scars.visible = damaged || fallen;
     this.banner.visible = fallen;

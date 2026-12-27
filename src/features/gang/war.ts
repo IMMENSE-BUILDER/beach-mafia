@@ -43,7 +43,7 @@ export function war(g: Game): Feature {
   };
   const shift = (i: number, v: number) => { inf[i] = clamp(inf[i] + v, 0, 100); };
   const shiftAll = (v: number) => inf.forEach((_, i) => shift(i, v));
-  ev.onShakedown = (b: Building) => { shift(parcelAt(b.x), 9); feuds++; };
+  ev.onShakedown = (b: Building) => { shift(parcelAt(b.x), 6); feuds++; };
   ev.onDown = (e, r) => {
     crew().xp(e, r.boss ? 90 : r.guard ? 26 : 20);
     crew().of(e).jobs++;
@@ -86,7 +86,7 @@ export function war(g: Game): Feature {
     g.sfx.play('hire');
     if (kind !== 'sabotage') look();
   };
-  const look = () => { if (g.crime.piloting) return; g.env.goal.set(100, 1, -17); g.env.viewGoal = 27; };
+  const look = () => { if (g.crime.piloting) return; g.env.goal.set(105, 1, -18); g.env.viewGoal = 27; };
   const spawn = (boss: boolean) => {
     const r = new Rival(boss ? bossLook() : rivalLook(), HQ.door[0] + rnd(-1, 1), HQ.door[1], g.nav);
     r.guard = true;
@@ -246,7 +246,7 @@ export function war(g: Game): Feature {
     if (hud.hidden === on) { hud.hidden = !on; document.getElementById('ui')?.classList.toggle('brawl', on); }
     if (!on) return;
     const out = j!.foes.filter((r) => r.hp > 0 && r.state !== 'flee').length + j!.left, b = j!.boss;
-    const h = `${icon}<div><b>${b ? `${BOSS.name}, ${BOSS.nick}` : 'Brawl at the clubhouse'}</b><i class="hp"><u style="width:${b ? Math.round((Math.max(0, b.hp) / BOSS_HP) * 100) : Math.round((out / Math.max(1, j!.total)) * 100)}%"></u></i><span>${b ? `${Math.max(0, out - 1)} guards with him` : `${out} guard${out === 1 ? '' : 's'} left`}</span></div>
+    const h = `${icon}<div><b>${b ? `${BOSS.name}, ${BOSS.nick}` : 'Brawl at the clubhouse'}</b><i class="hp"><u style="width:${b ? Math.round((Math.max(0, b.hp) / BOSS_HP) * 100) : Math.round((out / Math.max(1, j!.total)) * 100)}%"></u></i><span>${b ? out > 1 ? `${out - 1} guard${out === 2 ? '' : 's'} with him` : 'He is on his own' : `${out} guard${out === 1 ? '' : 's'} left`}</span></div>
       <div class="sq">${j!.team.map((e) => `<div title="${e.name}">${portrait(crew().of(e).look, '#263c50')}<i class="hp ok"><u style="width:${Math.round(clamp(e.hp, 0, 100) / 4) * 4}%"></u></i></div>`).join('')}</div><button data-act="f:war:retreat">Retreat</button>`;
     if (h !== shown) { shown = h; hud.innerHTML = h; }
   };
@@ -267,23 +267,25 @@ export function war(g: Game): Feature {
 
   let slow = 0;
   const owned = () => g.parcels.filter((p) => p.owned);
-  const avg = () => { const o = owned(); return o.reduce((s, p) => s + inf[p.id], 0) / Math.max(1, o.length); };
+  let hold = 0;
+  const measure = () => { const o = owned(); hold = o.reduce((s, p) => s + inf[p.id], 0) / Math.max(1, o.length); hq.flags(inf); };
+  measure();
 
   return {
     id: 'war',
-    mods: () => ({ income: phase === 'won' ? 1.08 : 1 - 0.14 * clamp((avg() - 30) / 70, 0, 1) }),
+    mods: () => ({ income: phase === 'won' ? 1.08 : 1 - 0.14 * clamp((hold - 30) / 70, 0, 1) }),
     update(dt) {
       calm = Math.max(0, calm - dt);
       if (truce && calm <= 0) { truce = false; g.hooks.toast('The truce with Red Tide has ended.', 'warn'); }
       ev.peace = quiet() || !!job;
-      ev.pressure = 0.75 + strength / 400 + avg() / 200;
+      ev.pressure = 0.7 + strength / 400 + hold / 400;
       if ((slow += dt) > 1) {
         // Influence spreads from the clubhouse and is held back by fronts, guards and security offices.
         const per = slow / 60;
         slow = 0;
         for (const p of g.parcels) {
           const cx = (p.x0 + p.x1) / 2, i = p.id;
-          let v = phase === 'won' ? -30 : (0.5 + i * 0.22) * (strength / 100) * (truce ? 0.2 : 1);
+          let v = phase === 'won' ? -30 : (0.35 + i * 0.16) * (strength / 100) * (truce ? 0.2 : 1);
           const near = Math.max(i > 0 ? inf[i - 1] : 0, i < 5 ? inf[i + 1] : 100);
           if (near > inf[i] && phase === 'war') v += (near - inf[i]) * 0.012;
           v -= g.buildings.filter((b) => DEFS[b.type].legit && b.x >= p.x0 && b.x < p.x1).length * 0.45;
@@ -292,6 +294,7 @@ export function war(g: Game): Feature {
           if (!p.owned) v += 0.5;
           shift(i, v * per);
         }
+        measure();
       }
       if (grudge > 0 && !job && !quiet() && !ev.rivals.length && (grudge -= dt) <= 0) {
         ev.peace = false;
@@ -315,6 +318,7 @@ export function war(g: Game): Feature {
       phase = d.phase ?? 'war'; strength = d.strength ?? 100; calm = d.calm ?? 0; truce = !!d.truce; demand = d.demand ?? 0; wins = d.wins ?? 0; feuds = d.feuds ?? 0; grudge = d.grudge ?? 0;
       const won = phase === 'won';
       hq.show(!!d.hit, won);
+      measure();
       lookout.forEach((a) => (a.body.hidden = won));
       don.body.hidden = won;
     },

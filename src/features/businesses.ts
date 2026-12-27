@@ -1,4 +1,4 @@
-import { ClipboardList } from 'lucide';
+import { Building2 } from 'lucide';
 import type * as THREE from 'three';
 import { Agent } from '../agents';
 import { DEFS, type BType } from '../buildings';
@@ -221,7 +221,7 @@ export function businesses(g: Game): Feature {
     },
     panel: {
       title: 'Operations',
-      icon: ClipboardList,
+      icon: Building2,
       html() {
         const list = g.buildings.filter((b) => SPECIAL.includes(b.type));
         if (!list.length) return '<p>Hotels, casinos, workshops and lookout towers report here once you build them.</p>';

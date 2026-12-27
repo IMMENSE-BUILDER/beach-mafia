@@ -129,6 +129,9 @@ export class Env {
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.6, 1);
+    // One invalid pixel would spread through the blur and black out the whole frame.
+    const hp = this.bloom.materialHighPassFilter;
+    hp.fragmentShader = hp.fragmentShader.replace(/(vec4 texel = [^;]+;)/, '$1 texel = vec4(texel.r >= 0.0 ? min(texel.r, 64.0) : 0.0, texel.g >= 0.0 ? min(texel.g, 64.0) : 0.0, texel.b >= 0.0 ? min(texel.b, 64.0) : 0.0, 1.0);');
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.resize();

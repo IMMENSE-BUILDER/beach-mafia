@@ -71,7 +71,7 @@ function marker() {
   mk(new THREE.PlaneGeometry(PAD * 2, PAD * 2).rotateX(-Math.PI / 2), `float d = length(vP.xz) / ${PAD.toFixed(1)}; float r = smoothstep(0.05, 0.0, abs(d - 0.6)) + smoothstep(0.03, 0.0, abs(d - fract(uTime * 0.4) * 0.6)) * (1.0 - fract(uTime * 0.4)) * 0.7; gl_FragColor = vec4(uC * r * 1.3, 1.0);`);
   const c = new THREE.CylinderGeometry(0.7, 0.7, 13, 16, 1, true);
   c.translate(0, 6.5, 0);
-  mk(c, 'gl_FragColor = vec4(uC * pow(1.0 - vU.y, 1.8) * 0.5, 1.0);');
+  mk(c, 'gl_FragColor = vec4(uC * pow(max(1.0 - vU.y, 0.0), 1.8) * 0.5, 1.0);');
   g.visible = false;
   return { g, u };
 }
@@ -93,7 +93,7 @@ export function seaJobs(g: Game): Feature {
   const cone = new THREE.Mesh(cg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uI: { value: 0 } },
     vertexShader: 'varying float vT; varying vec3 vN; void main(){ vT = -position.y; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uI; varying float vT; varying vec3 vN; void main(){ float a = (0.18 + 0.5 * pow(1.0 - vT, 1.6)) * pow(abs(normalize(vN).z), 1.8) * uI * smoothstep(1.0, 0.86, vT); gl_FragColor = vec4(vec3(0.75, 0.88, 1.0) * a, 1.0); }',
+    fragmentShader: 'uniform float uI; varying float vT; varying vec3 vN; void main(){ float a = (0.18 + 0.5 * pow(max(1.0 - vT, 0.0), 1.6)) * pow(abs(normalize(vN).z), 1.8) * uI * smoothstep(1.0, 0.86, vT); gl_FragColor = vec4(vec3(0.75, 0.88, 1.0) * a, 1.0); }',
   }));
   cone.renderOrder = 9;
   cone.visible = false;

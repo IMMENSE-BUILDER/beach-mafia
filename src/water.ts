@@ -94,7 +94,7 @@ export class Water {
           col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * vec3(0.72, 1.0, 1.22), uNight * 0.5);
 
           float ndv = max(dot(n, uView), 0.0);
-          float fres = 0.04 + 0.9 * pow(1.0 - ndv, 4.0);
+          float fres = 0.04 + 0.9 * pow(max(1.0 - ndv, 0.0), 4.0);
           col = mix(col, uSky * 0.9, fres * 0.55);
           vec3 hv = normalize(uSun + uView);
           vec3 gn = normalize(vec3(slope.x * 1.5, 1.25, slope.y * 1.5));
@@ -116,7 +116,7 @@ export class Water {
           float fr = fract((off + wob) / 8.5 + t * 0.085);
           float gate = smoothstep(0.38, 0.62, texture2D(uNoise, vec2(p.x * 0.009 + floor((off + wob) / 8.5 + t * 0.085) * 0.37, 0.7)).r + 0.12);
           float zone = smoothstep(19.0, 6.0, off) * smoothstep(-0.5, 2.0, off);
-          float crest = pow(1.0 - fr, 9.0) + pow(1.0 - fr, 2.6) * lace * 0.75;
+          float crest = pow(max(1.0 - fr, 0.0), 9.0) + pow(max(1.0 - fr, 0.0), 2.6) * lace * 0.75;
           float foam = crest * zone * mix(gate, 1.0, smoothstep(9.0, 3.0, off)) * (0.5 + lace2 * 0.9);
           float edge = smoothstep(0.3, 0.02, depth);
           foam += edge * (0.35 + lace2 * 0.9);

@@ -81,7 +81,7 @@ export function harbour(g: Game): Feature {
   const beam = new THREE.Mesh(bg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uI: { value: 0 } },
     vertexShader: 'varying float vT; varying vec3 vN; void main(){ vT = abs(position.z) / 70.0; vN = normalMatrix * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uI; varying float vT; varying vec3 vN; void main(){ float a = pow(1.0 - vT, 1.5) * pow(abs(normalize(vN).z), 2.0) * uI; gl_FragColor = vec4(vec3(1.0, 0.92, 0.74) * a, 1.0); }',
+    fragmentShader: 'uniform float uI; varying float vT; varying vec3 vN; void main(){ float a = pow(max(1.0 - vT, 0.0), 1.5) * pow(abs(normalize(vN).z), 2.0) * uI; gl_FragColor = vec4(vec3(1.0, 0.92, 0.74) * a, 1.0); }',
   }));
   beam.position.set(LIGHTHOUSE.x, LAMP_Y, LIGHTHOUSE.z);
   beam.rotation.order = 'YXZ';

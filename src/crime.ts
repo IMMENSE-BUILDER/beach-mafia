@@ -68,7 +68,7 @@ export class Crime {
       uniforms: { ...U, uI: { value: 0 } },
       vertexShader: 'varying float vT; varying vec3 vW; varying vec3 vN; void main(){ vN = normalize(normalMatrix*normal); vT = position.z; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
       fragmentShader: `${BEACH_LIGHT} varying float vT; varying vec3 vW; varying vec3 vN; uniform float uI;
-        void main(){ float a = pow(1.0 - vT, 1.4) * uI * 1.7 * pow(abs(normalize(vN).z), 2.2); a *= 0.75 + 0.5 * texture2D(uNoise, vW.xz * 0.03 + uTime * 0.02).r; gl_FragColor = vec4(vec3(0.75, 0.88, 1.0) * a, 1.0); }`,
+        void main(){ float a = pow(max(1.0 - vT, 0.0), 1.4) * uI * 1.7 * pow(abs(normalize(vN).z), 2.2); a *= 0.75 + 0.5 * texture2D(uNoise, vW.xz * 0.03 + uTime * 0.02).r; gl_FragColor = vec4(vec3(0.75, 0.88, 1.0) * a, 1.0); }`,
     }));
     this.cone.frustumCulled = false;
     this.cone.renderOrder = 8;

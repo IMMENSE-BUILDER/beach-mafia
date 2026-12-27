@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Clock, createElement, Medal, type IconNode } from 'lucide';
+import { Check, BriefcaseBusiness, Clock, createElement, Medal, type IconNode } from 'lucide';
 import { addRep, clock } from '../career';
 import { DEFS, type BType } from '../buildings';
 import type { Feature } from '../feature';
@@ -96,7 +96,7 @@ export function jobs(g: Game): Feature {
       was = g.hour; started = true;
     },
     panel: {
-      title: 'Side jobs', icon: ClipboardList,
+      title: 'Side jobs', icon: BriefcaseBusiness,
       html() {
         const mine = list.filter((j) => j.from !== null), open = list.filter((j) => j.from === null);
         const pay = (j: Job) => `<div class="rw">${j.clean ? `<em class="g">${money(j.clean)} clean</em>` : `<em class="r">${money(j.dirty)} dirty</em>`}<em class="y">${j.rep} reputation</em></div>`;

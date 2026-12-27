@@ -89,7 +89,7 @@ function stage(mats: Mats) {
   const beams = new THREE.InstancedMesh(cg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight },
     vertexShader: 'varying float vT; varying vec3 vN; varying vec3 vC; void main(){ vT = -position.y / 13.0; vC = instanceColor; mat4 m = modelViewMatrix * instanceMatrix; vN = mat3(m) * normal; gl_Position = projectionMatrix * m * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uNight; varying float vT; varying vec3 vN; varying vec3 vC; void main(){ float a = pow(1.0 - vT, 1.7) * pow(abs(normalize(vN).z), 1.6) * uNight * 0.55; gl_FragColor = vec4(vC * a, 1.0); }',
+    fragmentShader: 'uniform float uNight; varying float vT; varying vec3 vN; varying vec3 vC; void main(){ float a = pow(max(1.0 - vT, 0.0), 1.7) * pow(abs(normalize(vN).z), 1.6) * uNight * 0.55; gl_FragColor = vec4(vC * a, 1.0); }',
   }), 6);
   beams.frustumCulled = false;
   beams.renderOrder = 9;

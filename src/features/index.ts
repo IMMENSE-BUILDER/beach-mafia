@@ -1,7 +1,9 @@
 import type { Feature } from '../feature';
 import type { Game } from '../game';
+import { beachEvents } from './beachEvents';
 import { fleet } from './fleet';
 import { weather } from './weather';
+import { wildlife } from './wildlife';
 
 import { businesses } from './businesses';
 
@@ -11,5 +13,7 @@ type Make = (g: Game) => Feature;
 export const FEATURES: Make[] = [
   businesses,
   weather,
+  beachEvents,
   fleet,
+  wildlife,
 ];

@@ -37,3 +37,4 @@
 .offer { display: flex !important; justify-content: space-between; align-items: center; gap: 10px; }
 .medals { display: grid; gap: 7px; } .medals > div { display: flex; align-items: center; gap: 10px; } .medals > div > div { flex: 1; } .medals > div > .ic { width: 22px; height: 22px; color: #64737f; } .medals > div > .y { color: var(--gold); } .medals > div > .g { width: 17px; height: 17px; color: var(--clean); } .medals b { display: block; font-weight: 600; } .medals span { font-size: 13px; color: #b4c0c9; } .medals .pr b { font-size: 13px; }
 #title { background: radial-gradient(ellipse at center, rgba(8, 16, 24, 0.7), rgba(8, 16, 24, 0.86)); } #title .main button:not(.go), #title .card > div > button { background: rgba(38, 51, 62, 0.92); }
+#menu { max-height: calc(100% - 90px); overflow: auto; }

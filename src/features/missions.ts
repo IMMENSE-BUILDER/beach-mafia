@@ -72,7 +72,7 @@ const MISSIONS: Mission[] = [
   ] },
   { id: 'big', who: 'rosa', title: 'The big night', brief: 'I can lose one page of the patrol log. That is a lot of water with nobody on it. Or bribe the Harbor Master and take your time.', choices: [
     { label: 'Use the missing page', detail: 'Land 12 crates within 48 hours.', goals: [crates(12)], hours: 48, reward: { dirty: 9000, rep: 36, trust: { rosa: 2 } }, after: 'I counted twelve and wrote down zero.' },
-    { label: 'Take your time', detail: 'Land 12 crates with no deadline.', goals: [crates(12)], reward: { dirty: 5000, rep: 24, trust: { rosa: 1 } }, after: 'Slow boats still get there.' },
+    { label: 'Take your time', detail: 'Land 12 crates with no deadline. A Smuggling Pier Dock lets each trip carry more.', goals: [crates(12)], reward: { dirty: 5000, rep: 24, trust: { rosa: 1 } }, after: 'Slow boats still get there.' },
   ] },
   { id: 'opening', who: 'marisol', title: 'Opening night', brief: 'It is time. A real club, lights over the water, my name on the door list. Fill it, or make it bigger than anything in the city.', choices: [
     { label: 'Fill the floor', detail: 'Serve 30 nightclub guests.', goals: [{ text: 'Club guests served', n: 30, at: (_, d) => d('sale:nightclub') }], reward: { clean: 9000, rep: 34, trust: { marisol: 2 } }, after: 'They danced until the staff turned the chairs over.' },

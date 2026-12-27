@@ -1,0 +1,17 @@
+.gnote { color: #b4c0c9; font-size: 13px; }
+.box > button, .box .two button { width: 100%; }
+.mem { gap: 7px; } .mem.hurt { box-shadow: inset 2px 0 0 var(--dirty); }
+.mh { display: flex; gap: 10px; align-items: center; } .mh b, .mh span, .mh em { display: block; } .mh b { font-size: 15px; } .mh span { color: #b4c0c9; font-size: 13px; } .mh em { font-style: normal; font-size: 13px; }
+.face { width: 50px; height: 50px; border-radius: 4px; border: 1px solid var(--line); flex: none; display: block; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; } .tag { font-style: normal; font-size: 12px; padding: 1px 7px; border-radius: 3px; background: rgba(238, 191, 98, 0.16); color: #f2d08c; }
+.bar2 { display: flex; align-items: center; gap: 8px; font-size: 12px; } .bar2 span { width: 62px; color: var(--mute); } .bar2 i { flex: 1; height: 6px; border-radius: 2px; background: #0b1117; overflow: hidden; } .bar2 u { display: block; height: 100%; background: var(--wash); } .bar2.loy u { background: var(--gold); } .bar2.foe u { background: var(--dirty); }
+.turf { width: 100%; display: block; border-radius: 4px; } .turf text { fill: #fff; font-size: 14px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(10, 16, 22, 0.75); stroke-width: 2.6px; } .turf .sm { font-size: 9.5px; font-weight: 600; }
+.team { display: flex; flex-wrap: wrap; gap: 5px; } .team button { width: 58px; padding: 4px; font-size: 12px; text-align: center; overflow: hidden; } .team .face { width: 100%; height: auto; margin-bottom: 2px; } .team span { display: block; }
+.good { box-shadow: inset 2px 0 0 var(--c); gap: 4px !important; } .gh { display: flex; align-items: center; gap: 8px; } .gh > b { flex: 1; } .gp { text-align: right; min-width: 52px; } .gp b { display: block; line-height: 1.1; } .gp em { font-style: normal; font-size: 12px; } .spark { width: 68px; height: 26px; }
+.four { display: grid; grid-template-columns: 1.35fr 0.9fr 0.6fr 1.15fr; gap: 4px; } .four button { padding: 5px 2px; font-size: 12px; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; } .chips button { padding: 3px 8px; font-size: 12px; }
+#brawl { position: absolute; top: 74px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-color: rgba(255, 98, 86, 0.75); pointer-events: auto; white-space: nowrap; z-index: 2; }
+#brawl > div > b { display: block; font-size: 16px; } #brawl span { font-size: 12px; color: #c6d0d7; } #brawl .ic { width: 24px; height: 24px; }
+.hp { display: block; width: 190px; height: 8px; margin: 3px 0 2px; border-radius: 2px; background: #0b1117; overflow: hidden; } .hp u { display: block; height: 100%; background: var(--dirty); transition: width 0.15s; } .hp.ok { width: 34px; height: 4px; } .hp.ok u { background: var(--clean); }
+.sq { display: flex; gap: 5px; } .sq .face { width: 34px; height: 34px; }
+#ui.brawl #toasts { top: 158px; } #ui.brawl #alert { top: 146px; }

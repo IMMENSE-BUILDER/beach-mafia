@@ -51,7 +51,9 @@ export class Tourist extends Agent {
 
 export type RunnerState = 'idle' | 'toPile' | 'haul' | 'toStash' | 'deliver' | 'toBoat' | 'aboard';
 export class Runner extends Agent { state: RunnerState = 'idle'; buyer: Agent | null = null; }
-export class Enforcer extends Agent { hp = 100; foe: Agent | null = null; rally = 0; down = 0; seat = Math.random(); name = ''; }
+export class Enforcer extends Agent { hp = 100; foe: Agent | null = null; rally = 0; down = 0; seat = Math.random(); name = ''; dmg = 1; tough = 1; hurt = 0; job = false; }
+/** Decides which package a runner carries and what it sells for. */
+export interface Dealer { ready(): number; take(r: Runner): void; sell(r: Runner): number; back(r: Runner): void }
 
 const LAUNDER_CAP: Partial<Record<BType, number>> = { tiki: 900, cabana: 750, jetski: 850, seafood: 1250, nightclub: 3600, icecream: 500, arcade: 1500, hotel: 2200, casino: 6500 };
 /** Share of customers who go inside instead of taking a seat, and how many seconds they stay. */
@@ -85,6 +87,7 @@ export class Game {
   pile = 0;
   raw = 0;
   packs = 0;
+  dealer: Dealer | null = null;
   private process = 0;
   laundered = 0;
   washRate = 0;
@@ -168,6 +171,7 @@ export class Game {
     this.dirty -= dirty;
     return true;
   }
+  get forSale() { return Math.min(this.packs, this.dealer?.ready() ?? this.packs); }
   get runnerCap() { return 2 + this.of('dock').reduce((s, b) => s + 1 + b.level, 0); }
   get enforcerCap() { return 2 + this.of('security').reduce((s, b) => s + 1 + b.level * 2, 0); }
   get rawCap() { return this.of('stash').reduce((s, b) => s + 4 + b.level * 6, 0); }
@@ -594,7 +598,7 @@ export class Game {
     switch (r.state) {
       case 'idle': {
         const buyer = this.buyers.find((b) => !this.runners.some((q) => q.buyer === b) && !b.moving);
-        if (this.packs > 0 && buyer && stash) { r.buyer = buyer; r.state = 'toStash'; const [x, z] = this.stashDoor(stash); r.goTo(x, z); }
+        if (this.forSale > 0 && buyer && stash) { r.buyer = buyer; r.state = 'toStash'; const [x, z] = this.stashDoor(stash); r.goTo(x, z); }
         else if (this.pile > this.runners.filter((q) => q.state === 'toPile').length && !this.events.raid) { r.state = 'toPile'; r.goTo(PILE.x + rnd(-1.4, 1.4), PILE.z - 1.6); }
         else if ((r.wait -= dt) <= 0) { r.wait = rnd(4, 10); if (dist(r.x, r.z, 24, 54) > 8 || Math.random() < 0.3) r.goTo(rnd(20, 26), rnd(53.5, 56)); }
         break;
@@ -613,8 +617,9 @@ export class Game {
         else { this.gainDirty(700, r.x, r.body.y + 2.4, r.z); this.addHeat(0.5); }
         break;
       case 'toStash':
-        if (this.packs <= 0 || !r.buyer || r.buyer.gone) { r.buyer = null; r.state = 'idle'; break; }
+        if (this.forSale <= 0 || !r.buyer || r.buyer.gone) { r.buyer = null; r.state = 'idle'; break; }
         this.packs--;
+        this.dealer?.take(r);
         r.body.carry = 'parcel';
         r.state = 'deliver';
         r.goTo(r.buyer.x + 0.9, r.buyer.z);
@@ -623,12 +628,13 @@ export class Game {
         r.body.carry = 'none';
         r.state = 'idle';
         if (r.buyer && !r.buyer.gone) {
-          this.gainDirty(900, r.x, r.body.y + 2.4, r.z);
+          const price = this.dealer?.sell(r) ?? 900;
+          this.gainDirty(price, r.x, r.body.y + 2.4, r.z);
           this.sold++;
-          this.emit('delivery', { amount: 900 });
+          this.emit('delivery', { amount: price });
           this.addHeat(0.35);
           r.buyer.wait = 0;
-        } else this.packs++;
+        } else { this.packs++; this.dealer?.back(r); }
         r.buyer = null;
         break;
       case 'toBoat': this.crime.board(r); break;
@@ -643,7 +649,7 @@ export class Game {
   private updateBuyers(dt: number) {
     if ((this.buyerT -= dt) <= 0) {
       this.buyerT = rnd(5, 9);
-      if (this.packs > 0 && this.buyers.length < Math.min(4, this.packs + 1)) {
+      if (this.forSale > 0 && this.buyers.length < Math.min(4, this.forSale + 1)) {
         const l = touristLook(true);
         l.torso = l.upperArm = l.foreArm = 0x2a4a5e; l.hatColor = 0xf4ecd8;
         const a = new Agent(l, pick([-107, 107, -32, 0, 32]), 0, this.nav);

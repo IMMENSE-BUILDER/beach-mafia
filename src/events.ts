@@ -8,7 +8,7 @@ import { inspectorLook, policeLook, rivalLook } from './people';
 import { car, flashBar } from './vehicles';
 import { damp, dist, money, pick, rnd } from './util';
 
-export class Rival extends Agent { hp = 100; foe: Enforcer | null = null; state: 'come' | 'extort' | 'fight' | 'flee' | 'down' = 'come'; t = 0; down = 0; swing = 0; }
+export class Rival extends Agent { hp = 100; foe: Enforcer | null = null; state: 'come' | 'extort' | 'fight' | 'flee' | 'down' | 'guard' = 'come'; t = 0; down = 0; swing = 0; dmg = 1; guard = false; boss = false; }
 export interface Audit { b: Building; team: Agent[]; fine: number; bribe: number; arrived: boolean; t: number }
 export interface Raid { t: number; cops: Agent[]; cars: { m: THREE.Group; x: number; to: number }[]; seized: number; leaving: boolean }
 
@@ -26,6 +26,13 @@ export class Events {
   chiefPrice = 4000;
   harborPrice = 2500;
   rings: THREE.InstancedMesh;
+  /** Set by the gang war: stops shakedowns, changes how often they come, and picks where. */
+  peace = false;
+  pressure = 1;
+  aim: ((L: Building[]) => Building) | null = null;
+  onDown: ((e: Enforcer, r: Rival) => void) | null = null;
+  onHurt: ((e: Enforcer) => void) | null = null;
+  onShakedown: ((b: Building) => void) | null = null;
 
   constructor(private g: Game) {
     const m = car(g.mats, 'police', 0x16191e);
@@ -47,15 +54,15 @@ export class Events {
   get alert(): { text: string; sub: string } | null {
     if (this.raid && !this.raid.leaving) return { text: 'Police raid', sub: 'Unstored contraband is being seized' };
     if (this.g.crime.chase) return { text: 'Coast Guard in pursuit', sub: this.g.crime.chase === 'boat' ? 'Get back to the pier' : 'Your runner is being chased' };
-    if (this.rivals.some((r) => r.state === 'extort' || r.state === 'fight')) return { text: 'Rival shakedown in progress', sub: 'Click a rival to rally enforcers' };
+    if (this.rivals.some((r) => !r.guard && (r.state === 'extort' || r.state === 'fight'))) return { text: 'Rival shakedown in progress', sub: 'Click a rival to rally enforcers' };
     return null;
   }
 
   // ---------- rivals ----------
   startRivals() {
     const L = this.g.legit().filter((b) => this.g.isOpen(b));
-    if (!L.length || this.rivals.length) return;
-    this.target = pick(L);
+    if (!L.length || this.rivals.length || this.peace) return;
+    this.target = this.aim ? this.aim(L) : pick(L);
     const n = 2 + Math.floor(rnd(0, 1.4) + Math.min(1.5, this.g.day / 4)), side = Math.random() < 0.5 ? -107 : 107;
     for (let i = 0; i < Math.min(4, n); i++) {
       const r = new Rival(rivalLook(), side - Math.sign(side) * i * 1.3, -11 + (i % 2) * 1.6, this.g.nav);
@@ -70,7 +77,7 @@ export class Events {
     this.g.sfx.play('alert');
   }
   rally(r: Rival) {
-    const l = this.g.enforcers.filter((e) => e.down <= 0 && e.hp > 25).sort((a, b) => dist(a.x, a.z, r.x, r.z) - dist(b.x, b.z, r.x, r.z)).slice(0, 4);
+    const l = this.g.enforcers.filter((e) => e.down <= 0 && e.hp > 25 && e.hurt <= 0).sort((a, b) => dist(a.x, a.z, r.x, r.z) - dist(b.x, b.z, r.x, r.z)).slice(0, 4);
     if (!l.length) return void this.g.hooks.toast('You have no enforcers ready. Hire some under Hire Staff.', 'warn');
     const live = this.rivals.filter((q) => q.state !== 'flee' && q.state !== 'down');
     l.forEach((e, i) => { e.foe = i === 0 || !live.length ? r : live[i % live.length]; e.rally = 20; });
@@ -78,7 +85,7 @@ export class Events {
     this.g.sfx.play('hire');
   }
   private updateRivals(dt: number) {
-    if ((this.rivalT -= dt) <= 0) { this.rivalT = rnd(130, 210); this.startRivals(); }
+    if ((this.rivalT -= dt) <= 0) { this.rivalT = rnd(130, 210) / this.pressure; this.startRivals(); }
     const b = this.target;
     for (const r of this.rivals) {
       const done = r.step(dt);
@@ -104,11 +111,11 @@ export class Events {
             r.t = 0;
           }
         } else r.t = 0;
-        if (r.t <= 0) { this.runOff(r); this.g.scandal = Math.min(1.5, this.g.scandal + 0.15); }
+        if (r.t <= 0) { if (this.rivals[0] === r) this.onShakedown?.(b); this.runOff(r); this.g.scandal = Math.min(1.5, this.g.scandal + 0.15); }
       }
       if (r.state === 'fight') {
         const e = r.foe;
-        if (!e || e.down > 0) { r.foe = null; r.state = 'extort'; r.t = Math.max(r.t, 5); }
+        if (!e || e.down > 0) { r.foe = null; r.state = r.guard ? 'guard' : 'extort'; r.t = Math.max(r.t, 5); }
         else { r.path = []; r.face(e.x, e.z); r.body.pose = 'fight'; }
       }
       if (r.state === 'down') { r.body.pose = 'down'; if ((r.down -= dt) <= 0) this.runOff(r); }
@@ -117,7 +124,7 @@ export class Events {
     this.rivals = this.rivals.filter((r) => !r.gone);
     if (!this.rivals.length) this.target = null;
   }
-  private runOff(r: Rival) {
+  runOff(r: Rival) {
     r.state = 'flee';
     r.run = true;
     r.body.pose = 'run';
@@ -132,13 +139,13 @@ export class Events {
       if (e.down > 0) {
         e.down -= dt;
         e.body.pose = 'down';
-        if (e.down <= 0) { e.hp = 45; e.body.pose = 'idle'; }
+        if (e.down <= 0) { e.hp = 45; e.job = false; e.body.pose = 'idle'; }
         continue;
       }
       e.rally = Math.max(0, e.rally - dt);
       if (e.foe && (e.foe.gone || (e.foe as Rival).state === 'flee' || (e.foe as Rival).state === 'down')) { e.foe = null; e.path = []; e.run = false; e.body.pose = 'idle'; }
-      if (!e.foe) {
-        const prey = this.rivals.filter((r) => r.state !== 'flee' && r.state !== 'down' && (g.protects(r.x, r.z) || e.rally > 0) && g.enforcers.filter((q) => q.foe === r).length < 2)
+      if (!e.foe && !e.job && e.hurt <= 0) {
+        const prey = this.rivals.filter((r) => !r.guard && r.state !== 'flee' && r.state !== 'down' && (g.protects(r.x, r.z) || e.rally > 0) && g.enforcers.filter((q) => q.foe === r).length < 2)
           .sort((a, b) => dist(a.x, a.z, e.x, e.z) - dist(b.x, b.z, e.x, e.z))[0];
         if (prey) { e.foe = prey; e.wait = 0; }
       }
@@ -158,14 +165,15 @@ export class Events {
           e.path = []; e.run = false;
           e.face(f.x, f.z);
           e.body.pose = 'fight';
-          f.hp -= dt * g.mod('enforcerDamage') * (13 + g.of('security').reduce((s, b) => s + b.level * 2, 0));
-          if (f.foe === e) e.hp -= dt * 7.5;
+          f.hp -= dt * g.mod('enforcerDamage') * e.dmg * (13 + g.of('security').reduce((s, b) => s + b.level * 2, 0));
+          if (f.foe === e) e.hp -= (dt * 7.5 * f.dmg) / e.tough;
           if ((f.swing -= dt) <= 0) { f.swing = rnd(0.4, 0.8); g.sfx.play('punch'); }
-          if (f.hp <= 0) { f.state = 'down'; f.down = 3.5; f.foe = null; e.foe = null; g.hooks.float(f.x, f.body.y + 2.3, f.z, 'Rival down', 'clean'); g.emit('rivalDown', {}); }
-          if (e.hp <= 0) { e.down = 18; e.foe = null; f.foe = null; g.hooks.toast(`${e.name} was knocked down.`, 'bad'); }
+          if (f.hp <= 0) { f.state = 'down'; f.down = 3.5; f.foe = null; e.foe = null; g.hooks.float(f.x, f.body.y + 2.3, f.z, 'Rival down', 'clean'); this.onDown?.(e, f); g.emit('rivalDown', {}); }
+          if (e.hp <= 0) { e.down = 18; e.foe = null; f.foe = null; g.hooks.toast(`${e.name} was knocked down.`, 'bad'); this.onHurt?.(e); }
         }
         continue;
       }
+      if (e.job) continue;
       e.run = false;
       e.hp = Math.min(100, e.hp + dt * 2.2);
       if (e.step(dt)) {

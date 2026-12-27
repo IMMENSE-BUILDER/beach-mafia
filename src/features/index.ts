@@ -8,6 +8,9 @@ import { weather } from './weather';
 import { wildlife } from './wildlife';
 
 import { businesses } from './businesses';
+import { crew } from './gang/crew';
+import { market } from './gang/market';
+import { war } from './gang/war';
 
 type Make = (g: Game) => Feature;
 
@@ -20,4 +23,7 @@ export const FEATURES: Make[] = [
   seaJobs,
   harbour,
   wildlife,
+  crew,
+  market,
+  war,
 ];

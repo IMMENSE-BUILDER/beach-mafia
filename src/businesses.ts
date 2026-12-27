@@ -134,8 +134,10 @@ export function arcade(L: number, mats: Mats) {
   k.box('metal', W, 0.12, 1.1, 0, y + H - 1.15, fz + 0.5, dark);
   for (let i = 0; i < 13; i++) k.sphere('glow', 0.07, -4.1 + i * 0.68, y + H - 1.15, fz + 1.08, 0xffd890, 1, 6);
   P.acUnit(k, -2.6, y + H + 0.2, z - 1.4, 0.9);
-  for (const [x, zz] of [[-3.4, z + 1.65], [-2.35, z + 1.65], [2.35, z + 1.65], [3.4, z + 1.65]]) s.spot(x, y, zz, Math.PI, 'stand');
-  P.bench(k, -3.4, y, 2.9, 0); s.spot(-3.8, y + 0.47, 2.95, 0, 'sit'); s.spot(-3, y + 0.47, 2.95, 0, 'sit');
+  for (const x of [2.35, 3.4]) s.spot(x, y, z + 1.65, Math.PI, 'stand');
+  // A row on the deck, clear of the canopy.
+  for (let i = 0; i < 3; i++) { cabinet(k, -3.9 + i * 1.05, y, fz + 1.05, 0, cc[(i + 3) % 6], sc[(i + 2) % 4]); s.spot(-3.9 + i * 1.05, y, fz + 1.95, Math.PI, 'stand'); }
+  if (L < 2) { P.bench(k, 2.8, y, 2.9, 0); s.spot(2.4, y + 0.47, 2.95, 0, 'sit'); s.spot(3.2, y + 0.47, 2.95, 0, 'sit'); }
   P.pot(k, 4.4, y, 3.4, 0.9, 81, 0x2c5a78);
   P.bin(k, -4.6, y, 3.3, 0xe8604a);
   s.staff.push({ x: 0, y, z: z - 0.45, ry: 0 }, { x: -1.2, y, z: fz - 0.4, ry: 0 }, { x: 1.2, y, z: fz - 0.4, ry: 0 }, { x: -0.7, y, z: z - 0.45, ry: 0 });
@@ -201,6 +203,7 @@ export function casino(L: number, mats: Mats) {
   k.box('stucco', 5.6, 0.7, 2.5, 0, y + 3.35, fz + 1.2, dark);
   k.box('chrome', 5.7, 0.09, 2.6, 0, y + 3.02, fz + 1.2, GOLD);
   k.box('chrome', 5.7, 0.09, 2.6, 0, y + 3.7, fz + 1.2, GOLD);
+  k.box('stucco', 5.3, 0.1, 2.2, 0, y + 3.76, fz + 1.2, 0x7a1626);
   for (let i = 0; i < 14; i++) k.sphere('glow', 0.075, -2.7 + i * 0.415, y + 3.02, fz + 2.52, 0xffd070, 1, 6);
   for (let i = 0; i < 6; i++) k.sphere('glow', 0.075, -2.87, y + 3.02, fz + 0.2 + i * 0.44, 0xffd070, 1, 6);
   for (let i = 0; i < 4; i++) for (const q of [0.7, 1.6]) k.cyl('glow', 0.13, 0.13, 0.03, -1.95 + i * 1.3, y + 2.96, fz + q, 0xffe0b0, { seg: 10 });
@@ -321,7 +324,8 @@ export function hotel(L: number, mats: Mats) {
   const px = -3.1, pz = 3.4;
   k.box('painted', 4.8, 0.14, 3.1, px, y + 0.05, pz, 0xffffff);
   k.box('gloss', 4.2, 0.1, 2.5, px, y + 0.09, pz, 0x1fb4cc);
-  k.box('window', 4.1, 0.02, 2.4, px, y + 0.15, pz, 0x2cc8e0);
+  for (const e of [-1, 1]) { k.box('window', 4.1, 0.02, 0.1, px, y + 0.15, pz + e * 1.18, 0x40d8f0); k.box('window', 0.1, 0.02, 2.4, px + e * 2.03, y + 0.15, pz, 0x40d8f0); }
+  for (let i = 0; i < 3; i++) k.box('gloss', 4, 0.02, 0.05, px, y + 0.145, pz - 0.65 + i * 0.65, 0x128aa4);
   for (const e of [-1, 1]) { k.beam('chrome', [px + 2.3, y, pz + e * 0.25], [px + 2.3, y + 0.8, pz + e * 0.25], 0.03); k.beam('chrome', [px + 2.3, y + 0.8, pz + e * 0.25], [px + 1.8, y + 0.15, pz + e * 0.25], 0.03); }
   const beds: [number, number, number][] = [[-5.0, 1.15, 0], [-3.9, 1.15, 0], [-2.8, 1.15, 0]];
   if (L >= 2) beds.push([3, 4.2, Math.PI / 2 + Math.PI], [3, 3, Math.PI / 2 + Math.PI]);
@@ -368,7 +372,7 @@ export function counterfeit(L: number, mats: Mats) {
     k.at(x, by, z, 0, () => {
       k.box('metalRoof', 2.15, 0.08, D, 0.05, 0.5, 0, 0x90989a, { rz: -0.48 });
       k.box('metal', 0.08, 1, D, -0.96, 0.5, 0, 0x5a6264);
-      k.box('window', 0.03, 0.7, D - 0.5, -1.02, 0.52, 0, 0xa8ffb8);
+      k.box('window', 0.03, 0.7, D - 0.5, -1.02, 0.52, 0, 0x3f7a4c);
       for (let q = 0; q < 6; q++) k.box('metal', 0.05, 0.75, 0.05, -1.04, 0.52, -D / 2 + 0.3 + q * 0.8, 0x3a4042);
       for (const e of [-1, 1]) k.quad('metalRoof', e > 0 ? [[-0.95, 0, D / 2], [1, 0, D / 2], [-0.95, 1, D / 2], [-0.95, 1, D / 2]] : [[1, 0, -D / 2], [-0.95, 0, -D / 2], [-0.95, 1, -D / 2], [-0.95, 1, -D / 2]], [0, 0, 1, 0.5], 0x90989a);
     });

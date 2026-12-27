@@ -23,7 +23,7 @@ const GOALS: Goal[] = [
   { text: 'Launder $2,000 of dirty cash', hint: 'Busy fronts wash more. Click a front to set its laundering slider.', done: (g) => g.laundered >= 2000, prog: (g) => `${money(Math.min(2000, g.laundered))} of $2,000` },
   { text: 'Expand your turf', hint: 'Click a Turf For Sale sign on the boardwalk.', done: (g) => g.parcels.filter((p) => p.owned).length > 2 },
   { text: 'Sell 6 VIP packages', hint: 'A stash house turns crates into packages. Runners deliver them.', done: (g) => g.sold >= 6, prog: (g) => `${g.sold} of 6` },
-  { text: 'Open a Boardwalk Nightclub', hint: 'It has the highest laundering capacity on the coast.', done: (g) => g.of('nightclub').length > 0 },
+  { text: 'Open a Boardwalk Nightclub', hint: 'It launders large sums after dark.', done: (g) => g.of('nightclub').length > 0 },
   { text: 'Own the whole coast', hint: 'Buy every turf parcel.', done: (g) => g.parcels.every((p) => p.owned), prog: (g) => `${g.parcels.filter((p) => p.owned).length} of ${g.parcels.length} parcels` },
 ];
 

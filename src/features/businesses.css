@@ -3,7 +3,7 @@
 #ui .cards > .item { flex: 0 0 98px; }
 #ui .cards > .hire { flex: 0 0 auto; }
 #ui .cards .item { position: static; }
-#ui .cards .tip { bottom: calc(100% + 6px); left: var(--tip, 50%); }
+#ui .cards .tip { background: #111921; bottom: calc(100% + 6px); left: var(--tip, 50%); }
 @media (max-width: 1040px) { #ui .cards { max-width: calc(100vw - 410px); } #ui .cards > .item { flex-basis: 88px; } }
 #sheet .biz { display: grid; gap: 5px; } #sheet .biz h4 { display: flex; justify-content: space-between; } #sheet .biz h4 span { font-weight: 400; color: var(--mute); }
 #sheet .biz .meter, #inspect .meter { height: 5px; background: #0b1117; border-radius: 2px; overflow: hidden; } #sheet .biz .meter i, #inspect .meter i { display: block; height: 100%; background: var(--gold); }

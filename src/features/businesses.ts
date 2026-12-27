@@ -11,7 +11,7 @@ import './businesses.css';
 /** Dirty dollars a minute and heat points a minute for a running workshop, by level. */
 const PRINT = [420, 720, 1150], PRINT_HEAT = [0.35, 0.6, 0.9], BATCH = 15;
 /** Room bill per guest per game hour, on top of the check-in price. */
-const ROOM = 16;
+const ROOM = 40;
 const TOWER = { rivals: [25, 40, 60], raid: [8, 16, 26], heat: [0.88, 0.8, 0.7] };
 const SPECIAL: BType[] = ['hotel', 'casino', 'counterfeit', 'lookout'];
 
@@ -23,7 +23,7 @@ const clocks = (g: Game) => g.events as unknown as Clocks;
 
 const towerLevel = (g: Game) => { let l = 0; for (const b of g.buildings) if (b.type === 'lookout' && b.level > l) l = b.level; return l; };
 const residents = (b: Building) => b.level * 2;
-const casinoHeat = (b: Building) => Math.min(2.4, (b.washing / 1000) * 0.3);
+const casinoHeat = (b: Building) => Math.min(4.5, (b.washing / 1000) * 0.9);
 const running = (g: Game, b: Building) => g.isOpen(b) && !paused.has(b);
 const roughly = (s: number) => Math.max(5, Math.round(s / 5) * 5);
 function threat(g: Game) {

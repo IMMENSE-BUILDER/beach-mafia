@@ -1,0 +1,10 @@
+/* The build dock scrolls sideways between the minimap and the panel strip. */
+#ui .cards { max-width: min(1180px, calc(100vw - 556px)); overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(170, 195, 215, 0.4) transparent; }
+#ui .cards > .item { flex: 0 0 98px; }
+#ui .cards > .hire { flex: 0 0 auto; }
+#ui .cards .item { position: static; }
+#ui .cards .tip { bottom: calc(100% + 6px); left: var(--tip, 50%); }
+@media (max-width: 1040px) { #ui .cards { max-width: calc(100vw - 410px); } #ui .cards > .item { flex-basis: 88px; } }
+#sheet .biz { display: grid; gap: 5px; } #sheet .biz h4 { display: flex; justify-content: space-between; } #sheet .biz h4 span { font-weight: 400; color: var(--mute); }
+#sheet .biz .meter, #inspect .meter { height: 5px; background: #0b1117; border-radius: 2px; overflow: hidden; } #sheet .biz .meter i, #inspect .meter i { display: block; height: 100%; background: var(--gold); }
+#sheet .biz .meter.r i { background: var(--dirty); }

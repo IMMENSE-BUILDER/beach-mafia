@@ -5,6 +5,7 @@ import {
 import * as THREE from 'three';
 import { DEFS, type BType } from './buildings';
 import { FEE, HIRE, WAGE, type Building, type Game, type Hooks, type Tone } from './game';
+import { buildingAction, buildingLines } from './features/businesses';
 import type { Placement } from './placement';
 import { BOATHOUSE, BUOY_Z, BW, HEAD, PIER, ROAD, shoreZ, type Parcel } from './layout';
 import { U } from './materials';
@@ -246,7 +247,9 @@ export class UI implements Hooks {
         <div class="box"><div class="ln"><span>Staff</span><b data-v="staff"></b></div>${b.staff.length < g.staffCap(b) ? `<button data-act="clerk" data-c="${HIRE.clerk}">Hire staff for ${money(HIRE.clerk)}</button>` : ''}</div>`;
     } else if (b.type === 'stash') h += `<div class="box">${line('Raw crates', 'raw')}${line('Packages ready', 'packs')}${line('Delivered', 'sold')}</div>`;
     else if (b.type === 'dock') h += `<div class="box">${line('Crates on the pier', 'pile')}${line('Boat capacity', 'cap')}${line('Runners', 'run')}</div>`;
-    else h += `<div class="box">${line('Protection radius', 'radius')}${line('Enforcers', 'enf')}</div>`;
+    else if (b.type === 'security') h += `<div class="box">${line('Protection radius', 'radius')}${line('Enforcers', 'enf')}</div>`;
+    const extra = buildingLines(g, b);
+    if (extra.length) h += `<div class="box">${extra.map(([l], i) => line(l, `x${i}`)).join('')}${buildingAction(g, b)}</div>`;
     if (up) h += `<button class="go" data-act="upgrade" data-${D.legit ? 'c' : 'd'}="${up}">Upgrade to level ${b.level + 1}: ${money(up)}${D.legit ? '' : ' dirty'}</button>`;
     h += `<div class="two">${D.legit ? `<button data-act="repair" id="fix">${ic(Wrench)} <span data-v="fix"></span></button>` : ''}<button data-act="sell">${ic(Trash2)} Sell for ${money(D.cost * 0.4)}</button></div>`;
     return h;
@@ -269,6 +272,7 @@ export class UI implements Hooks {
       v.risk = p.excess < 0.02 ? 'None' : p.excess < 0.5 ? 'Medium' : 'High';
       v.staff = `${b.staff.length} of ${g.staffCap(b)}`;
       v.raw = `${g.raw} of ${g.rawCap}`; v.packs = String(g.packs); v.sold = String(g.sold); v.pile = `${g.pile} of ${g.pileCap}`; v.cap = `${g.crime.capacity} crates`; v.run = `${g.runners.length} of ${g.runnerCap}`;
+      buildingLines(g, b).forEach(([, t], i) => (v[`x${i}`] = t));
       v.radius = `${g.radius(b)} m`; v.enf = `${g.enforcers.length} of ${g.enforcerCap}`;
       v.fix = b.health >= 99.5 ? 'No repairs needed' : `Repair for ${money(g.repairCost(b))}`;
       const fix = document.getElementById('fix') as HTMLButtonElement | null;

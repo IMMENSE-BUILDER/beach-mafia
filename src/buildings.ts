@@ -4,8 +4,10 @@ import type { Lamp } from './env';
 import type { Mats } from './materials';
 import * as P from './props';
 import { jetski } from './vehicles';
+import { arcade, casino, counterfeit, hotel, icecream, lookout } from './businesses';
 
-export type BType = 'tiki' | 'cabana' | 'jetski' | 'seafood' | 'nightclub' | 'dock' | 'stash' | 'security';
+export type BType = 'tiki' | 'cabana' | 'jetski' | 'seafood' | 'nightclub' | 'dock' | 'stash' | 'security'
+  | 'icecream' | 'arcade' | 'hotel' | 'casino' | 'counterfeit' | 'lookout';
 export type Zone = 'beach' | 'boardwalk' | 'pier' | 'alley';
 export type SpotPose = 'sit' | 'lounge' | 'stand' | 'dance';
 export interface Spot { x: number; y: number; z: number; ry: number; pose: SpotPose }
@@ -21,22 +23,30 @@ export interface Model {
 export interface BDef {
   name: string; blurb: string; w: number; d: number; zones: Zone[]; legit: boolean;
   cost: number; upgrade: [number, number]; price: number; launder: number; need: string; needText: string;
+  /** Half-height in metres of the build card photo. */
+  view?: number;
 }
 
 /** `launder` is dollars washed per dollar of real sales on the Balanced setting. */
 export const DEFS: Record<BType, BDef> = {
+  icecream: { name: 'Ice Cream Parlor', blurb: 'Cheap to open. Sells most on hot afternoons and shuts at night.', w: 6, d: 6, zones: ['beach', 'boardwalk', 'pier'], legit: true, cost: 2200, upgrade: [3200, 7000], price: 30, launder: 0.7, need: 'treat', needText: 'Ice cream', view: 4.6 },
   tiki: { name: 'Tiki Cocktail Bar', blurb: 'Draws thirsty crowds all day and peaks at sunset.', w: 8, d: 8, zones: ['beach', 'boardwalk', 'pier'], legit: true, cost: 4000, upgrade: [5500, 12000], price: 54, launder: 1.0, need: 'thirst', needText: 'Drinks' },
   cabana: { name: 'VIP Beach Cabanas', blurb: 'High ticket price that attracts wealthy tourists.', w: 12, d: 8, zones: ['beach'], legit: true, cost: 5500, upgrade: [7000, 15000], price: 130, launder: 0.6, need: 'sun', needText: 'Sunbathing' },
   jetski: { name: 'Jet-Ski & Surf Shack', blurb: 'Raises beach appeal and puts rentals on the water.', w: 8, d: 8, zones: ['beach'], legit: true, cost: 4800, upgrade: [6000, 13000], price: 80, launder: 1.0, need: 'fun', needText: 'Water sports' },
   seafood: { name: 'Coastal Seafood Grill', blurb: 'Steady, high-volume clean sales.', w: 10, d: 8, zones: ['boardwalk', 'pier'], legit: true, cost: 7500, upgrade: [9000, 18000], price: 72, launder: 0.9, need: 'food', needText: 'Food' },
+  arcade: { name: 'Arcade', blurb: 'Busy from noon until late, and strongest in the evening.', w: 10, d: 8, zones: ['boardwalk', 'pier'], legit: true, cost: 6500, upgrade: [8000, 17000], price: 58, launder: 1.1, need: 'fun', needText: 'Games' },
   nightclub: { name: 'Boardwalk Nightclub', blurb: 'Peaks after dark, with the highest laundering capacity.', w: 14, d: 10, zones: ['boardwalk'], legit: true, cost: 16000, upgrade: [20000, 42000], price: 95, launder: 2.0, need: 'nightlife', needText: 'Nightlife' },
+  hotel: { name: 'Beachfront Hotel', blurb: 'Guests check in from 15:00, stay the night and pay every hour. The pool sells day passes.', w: 12, d: 12, zones: ['boardwalk', 'beach'], legit: true, cost: 20000, upgrade: [24000, 48000], price: 190, launder: 0.7, need: 'rest', needText: 'A room', view: 8.2 },
+  casino: { name: 'Casino', blurb: 'Launders more than any other front, but adds heat while it washes. Jackpots cost you.', w: 12, d: 10, zones: ['boardwalk'], legit: true, cost: 26000, upgrade: [32000, 65000], price: 150, launder: 3.0, need: 'luck', needText: 'Gambling', view: 7 },
   dock: { name: 'Smuggling Pier Dock', blurb: 'More runners, bigger drops and a faster speedboat.', w: 10, d: 8, zones: ['pier'], legit: false, cost: 4500, upgrade: [8000, 16000], price: 0, launder: 0, need: '', needText: '' },
   stash: { name: 'Backroom Stash House', blurb: 'Turns raw crates into VIP packages and hides them from raids.', w: 10, d: 8, zones: ['alley'], legit: false, cost: 3500, upgrade: [8000, 17000], price: 0, launder: 0, need: '', needText: '' },
   security: { name: 'Security Office', blurb: 'Widens turf protection and houses more enforcers.', w: 8, d: 8, zones: ['alley', 'boardwalk'], legit: false, cost: 3500, upgrade: [6000, 14000], price: 0, launder: 0, need: '', needText: '' },
+  counterfeit: { name: 'Counterfeit Workshop', blurb: 'Prints dirty cash around the clock and adds a little heat. Pause it before a raid.', w: 8, d: 8, zones: ['alley'], legit: false, cost: 5500, upgrade: [9000, 18000], price: 0, launder: 0, need: '', needText: '' },
+  lookout: { name: 'Lookout Tower', blurb: 'Spots rivals and raids early and slows heat gain. Only your best tower counts.', w: 6, d: 6, zones: ['beach', 'boardwalk'], legit: false, cost: 3000, upgrade: [5000, 11000], price: 0, launder: 0, need: '', needText: '', view: 6 },
 };
 export const TYPES = Object.keys(DEFS) as BType[];
 
-class Site {
+export class Site {
   k = new Kit();
   extra: THREE.Object3D[] = [];
   lamps: Lamp[] = [];
@@ -73,7 +83,7 @@ class Site {
 
 const WARM = '#ffb460';
 
-function palmNeon(k: Kit, x: number, y: number, z: number, s = 1) {
+export function palmNeon(k: Kit, x: number, y: number, z: number, s = 1) {
   const g = 0x2cff8a;
   k.beam('neon', [x, y, z], [x + 0.12 * s, y + 1.2 * s, z], 0.05 * s, 0xffb040);
   for (let i = 0; i < 7; i++) {
@@ -567,5 +577,5 @@ function security(L: number, mats: Mats) {
 
 
 export function buildModel(t: BType, level: number, mats: Mats): Model {
-  return { tiki, cabana, jetski: jetskiShack, seafood, nightclub, dock, stash, security }[t](level, mats);
+  return { tiki, cabana, jetski: jetskiShack, seafood, nightclub, dock, stash, security, icecream, arcade, hotel, casino, counterfeit, lookout }[t](level, mats);
 }

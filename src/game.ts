@@ -30,12 +30,12 @@ export interface Hooks {
   changed(): void;
 }
 
-type Need = 'thirst' | 'food' | 'sun' | 'fun' | 'nightlife';
-const NEEDS: Need[] = ['thirst', 'food', 'sun', 'fun', 'nightlife'];
+type Need = 'thirst' | 'food' | 'sun' | 'fun' | 'nightlife' | 'treat' | 'rest' | 'luck';
+const NEEDS: Need[] = ['thirst', 'food', 'sun', 'fun', 'nightlife', 'treat', 'rest', 'luck'];
 type TState = 'stroll' | 'pause' | 'queue' | 'toSpot' | 'atSpot' | 'inside' | 'ride' | 'flee' | 'leave';
 
 export class Tourist extends Agent {
-  need: Record<Need, number> = { thirst: rnd(0.2, 0.8), food: rnd(0.1, 0.7), sun: rnd(0.2, 0.8), fun: rnd(0.1, 0.7), nightlife: rnd(0.3, 0.9) };
+  need: Record<Need, number> = { thirst: rnd(0.2, 0.8), food: rnd(0.1, 0.7), sun: rnd(0.2, 0.8), fun: rnd(0.1, 0.7), nightlife: rnd(0.3, 0.9), treat: rnd(0.3, 0.9), rest: rnd(0.1, 0.7), luck: rnd(0.2, 0.9) };
   state: TState = 'stroll';
   at: Building | null = null;
   spot = -1;
@@ -53,7 +53,9 @@ export type RunnerState = 'idle' | 'toPile' | 'haul' | 'toStash' | 'deliver' | '
 export class Runner extends Agent { state: RunnerState = 'idle'; buyer: Agent | null = null; }
 export class Enforcer extends Agent { hp = 100; foe: Agent | null = null; rally = 0; down = 0; seat = Math.random(); name = ''; }
 
-const LAUNDER_CAP: Partial<Record<BType, number>> = { tiki: 900, cabana: 750, jetski: 850, seafood: 1250, nightclub: 3600 };
+const LAUNDER_CAP: Partial<Record<BType, number>> = { tiki: 900, cabana: 750, jetski: 850, seafood: 1250, nightclub: 3600, icecream: 500, arcade: 1500, hotel: 2200, casino: 6500 };
+/** Share of customers who go inside instead of taking a seat, and how many seconds they stay. */
+const INDOORS: Partial<Record<BType, [number, number, number]>> = { nightclub: [0.75, 16, 32], arcade: [0.55, 14, 28], casino: [0.8, 20, 40] };
 export const LEVEL_MULT = [1, 1.35, 1.8];
 export const WAGE = { clerk: 120, runner: 180, enforcer: 220 };
 export const HIRE = { clerk: 400, runner: 500, enforcer: 800 };
@@ -294,8 +296,8 @@ export class Game {
   hireClerk(b: Building) {
     if (b.staff.length >= this.staffCap(b)) return void this.hooks.toast('Staff slots are full. Upgrade the building for more.', 'warn');
     if (!this.spend(HIRE.clerk, 0)) return;
-    const a = new Agent(staffLook(b.type === 'seafood'), ...this.entry(), this.nav), [x, z] = this.local(b, 0, DEFS[b.type].d / 2 + 0.8);
-    if (b.type === 'nightclub') a.body.look = enforcerLook();
+    const a = new Agent(staffLook(b.type === 'seafood' || b.type === 'icecream'), ...this.entry(), this.nav), [x, z] = this.local(b, 0, DEFS[b.type].d / 2 + 0.8);
+    if (b.type === 'nightclub' || b.type === 'casino') a.body.look = enforcerLook();
     this.add(a);
     b.staff.push(a);
     a.goTo(x, z);
@@ -345,11 +347,22 @@ export class Game {
       case 'jetski': return day ? 1.25 : h < 19 && h > 7 ? 0.6 : 0;
       case 'seafood': return (h > 11.5 && h < 14.5) || (h > 17.5 && h < 21.5) ? 1.35 : h > 1 && h < 7 ? 0.35 : 0.9;
       case 'nightclub': return h >= 20 || h < 4 ? 1.7 : h >= 18 ? 0.7 : 0.05;
+      case 'icecream': return h >= 12.5 && h < 17.5 ? 1.6 : h >= 9 && h < 20 ? 0.8 : 0;
+      case 'arcade': return h >= 17 && h < 23.5 ? 1.35 : h >= 11 && h < 17 ? 0.9 : h >= 9 && h < 11 ? 0.45 : 0.05;
+      case 'hotel': return this.checkIn ? (h >= 18 || h < 1 ? 1.6 : 1.1) : h >= 9.5 ? 0.8 : 0;
+      case 'casino': return h >= 19 || h < 4 ? 1.6 : h >= 12 ? 0.85 : 0.3;
       default: return 0;
     }
   }
+  /** Hotels let rooms from mid-afternoon until late; by day they sell pool passes. */
+  get checkIn() { return this.hour >= 15 || this.hour < 3; }
+  rooms(b: Building) { return [6, 12, 20][b.level - 1]; }
+  guests(b: Building) { let n = 0; for (const t of this.tourists) if (t.at === b && t.state === 'inside') n++; return n; }
+  full(b: Building) { return b.type === 'hotel' && this.checkIn && this.guests(b) >= this.rooms(b); }
+  /** Tourists out on the coast. Hotel guests asleep in their rooms do not hold back new arrivals. */
+  private roaming() { let n = 0; for (const t of this.tourists) if (t.state !== 'inside' || t.at?.type !== 'hotel') n++; return n; }
   targetCrowd() {
-    const h = this.hour, f = h >= 9 && h < 21 ? 1 : h >= 7 && h < 9 ? 0.75 : h >= 21 || h < 2 ? (this.of('nightclub').length ? 0.9 : 0.62) : 0.3;
+    const h = this.hour, f = h >= 9 && h < 21 ? 1 : h >= 7 && h < 9 ? 0.75 : h >= 21 || h < 2 ? (this.of('nightclub').length || this.of('casino').length ? 0.9 : 0.62) : 0.3;
     return Math.min(125, (26 + this.rating * 9 + this.legit().length * 6) * f * this.mod('crowd') * (this.events.raid ? 0.4 : 1));
   }
   private spawnTourist(spread = false) {
@@ -390,7 +403,7 @@ export class Game {
     if (t.budget < 40 || t.visits > 6) return this.leave(t);
     let best: Building | null = null, bs = 0.5;
     for (const b of this.legit()) {
-      if (!this.isOpen(b) || b.queue.length > 8) continue;
+      if (!this.isOpen(b) || b.queue.length > 8 || this.full(b)) continue;
       const n = t.need[DEFS[b.type].need as Need];
       const s = n * this.timeFactor(b.type) * 1.5 + b.level * 0.09 - dist(t.x, t.z, b.x, b.z) / 170 - b.queue.length * 0.08 + rnd(-0.12, 0.12) - (this.events.danger(b.x, b.z) ? 1 : 0);
       if (s > bs) { bs = s; best = b; }
@@ -445,6 +458,9 @@ export class Game {
     t.need.sun = Math.min(1, t.need.sun + gh * 0.14);
     t.need.fun = Math.min(1, t.need.fun + gh * 0.12);
     t.need.nightlife = Math.min(1, t.need.nightlife + gh * (this.isNight ? 0.26 : 0.03));
+    t.need.treat = Math.min(1, t.need.treat + gh * (this.hour > 11 && this.hour < 18 ? 0.24 : 0.06));
+    t.need.rest = Math.min(1, t.need.rest + gh * (this.hour > 15 || this.hour < 3 ? 0.16 : 0.05));
+    t.need.luck = Math.min(1, t.need.luck + gh * 0.13);
     if (t.fear > 0) t.fear -= dt;
     switch (t.state) {
       case 'stroll':
@@ -523,10 +539,11 @@ export class Game {
     if (b.closed > 0) { b.closed -= dt; if (b.closed <= 0) { if (b.closedWhy === 'Vandalised') b.health = 60; this.hooks.toast(`${D.name} has reopened.`, 'info'); this.hooks.changed(); } return; }
     const t = b.queue[0];
     if (!t || t.moving || !t.inLine || t.slot !== 0) return;
+    if (this.full(b)) { for (const q of [...b.queue]) this.release(q); return; }
     b.serve += dt * (1 + ready * 0.6 + (b.level - 1) * 0.25) * this.mod('service');
     if (b.serve < (b.type === 'nightclub' ? 3.6 : 4.6)) return;
     b.serve = 0;
-    const pay = Math.round(D.price * LEVEL_MULT[b.level - 1] * (t.budget > 700 ? 2 : 1) * rnd(0.85, 1.2) * this.mod('income'));
+    const pay = Math.round(D.price * (b.type === 'hotel' && !this.checkIn ? 0.3 : 1) * LEVEL_MULT[b.level - 1] * (t.budget > 700 ? 2 : 1) * rnd(0.85, 1.2) * this.mod('income'));
     this.clean += pay;
     b.earned += pay;
     this.emit('sale', { type: b.type, amount: pay });
@@ -539,7 +556,14 @@ export class Game {
     if (dist(b.x, b.z, this.env.target.x, this.env.target.z) < this.env.view) this.sfx.play('coin');
     b.queue.shift();
     t.slot = -1;
-    if (b.type === 'nightclub' && Math.random() < 0.75) { t.state = 'inside'; t.body.hidden = true; t.wait = rnd(16, 32); return; }
+    if (b.type === 'hotel' && this.checkIn) {
+      // Overnight guests wake between 07:30 and 10:00, rested and ready to spend again.
+      t.state = 'inside'; t.body.hidden = true; t.wait = ((rnd(7.5, 10) - this.hour + 24) % 24) * 15;
+      t.visits = 0; t.budget = rnd(220, 560) * (t.budget > 700 ? 2.5 : 1);
+      return;
+    }
+    const indoors = INDOORS[b.type];
+    if (indoors && Math.random() < indoors[0]) { t.state = 'inside'; t.body.hidden = true; t.wait = rnd(indoors[1], indoors[2]); return; }
     if (b.type === 'jetski' && Math.random() < 0.8 && this.tourists.filter((q) => q.ride).length < 5) {
       const m = jetski(this.mats, pick([0x2468c8, 0xf0c020, 0x18a890, 0xd83a3a]));
       this.env.scene.add(m);
@@ -747,9 +771,9 @@ export class Game {
       const avg = L.length ? L.reduce((s, b) => s + b.level, 0) / L.length : 0;
       this.rating = damp(this.rating, clamp(1.3 + kinds * 0.42 + avg * 0.38 + Math.min(0.6, L.length * 0.07) - this.scandal - (this.heat > 60 ? 0.5 : 0), 1, 5), 0.2, dt);
 
-      if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.55; if (this.tourists.length < this.targetCrowd()) this.spawnTourist(); }
+      if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.55; if (this.roaming() < this.targetCrowd()) this.spawnTourist(); }
       for (const t of this.tourists) this.updateTourist(t, dt);
-      if (this.tourists.length > this.targetCrowd() + 6 && Math.random() < dt * 0.8) { const t = pick(this.tourists); if (t.state === 'stroll' || t.state === 'pause') this.leave(t); }
+      if (this.roaming() > this.targetCrowd() + 6 && Math.random() < dt * 0.8) { const t = pick(this.tourists); if (t.state === 'stroll' || t.state === 'pause') this.leave(t); }
       this.tourists = this.tourists.filter((t) => { if (t.gone) { this.release(t); this.remove(t); } return !t.gone; });
       for (const b of this.buildings) {
         if (DEFS[b.type].legit) this.serveBuilding(b, dt);

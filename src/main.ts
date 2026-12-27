@@ -4,7 +4,7 @@ import '@fontsource/roboto-condensed/latin-700.css';
 import './style.css';
 import * as THREE from 'three';
 import { Sfx } from './audio';
-import { buildModel, TYPES } from './buildings';
+import { buildModel, DEFS, TYPES } from './buildings';
 import { Env } from './env';
 import { Game } from './game';
 import { SIGNS } from './kit';
@@ -189,7 +189,7 @@ function thumbnails(env: Env, g: Game) {
     s.add(m.group);
     const box = new THREE.Box3().setFromObject(m.group), c = box.getCenter(new THREE.Vector3());
     box.min.y = Math.max(box.min.y, -0.3);
-    const h = (t === 'nightclub' ? 6.4 : 5.6);
+    const h = DEFS[t].view ?? (t === 'nightclub' ? 6.4 : 5.6);
     cam.left = -h * 1.43; cam.right = h * 1.43; cam.top = h; cam.bottom = -h;
     cam.position.set(c.x - 50, c.y + 50, c.z + 50);
     cam.lookAt(c.x, c.y - 0.6, c.z);

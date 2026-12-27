@@ -15,6 +15,7 @@ export const SKIFF_BERTH = { x: 20, z: 63.4 };
 export const PILE = { x: 25, z: 57 };
 export const VAN = { x: 12, z: -38.6 };
 export const BUOY_Z = 92;
+export const LIGHTHOUSE = { x: -104, z: 52 };
 export const TILE_M = 2;
 
 /** Gaps in the lots where the road meets the boardwalk, and stairs down to the sand. */
@@ -78,6 +79,7 @@ float waveY(vec2 p, float t) {
 /** Is open water at this point deep enough for a boat, and clear of the pier? */
 export function navigable(x: number, z: number) {
   if (z - shoreZ(x) < 9) return false;
+  if (Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) < 10) return false;
   if (x > HEAD.x0 - 1.6 && x < HEAD.x1 + 1.6 && z < HEAD.z1 + 1.4) return false;
   return Math.abs(x) < 170 && z < 172;
 }

@@ -172,13 +172,13 @@ export function beachEvents(g: Game): Feature {
   };
   const turnout = () => (g.env.sky.rain > 0.75 ? 0.35 : g.env.sky.rain > 0.3 ? 0.65 : 1);
   const track = (s: number): [number, number] => {
-    // Rounded rectangle of 60 by 11 metres each side of centre, inside the buoy line.
-    const L = 60, R = 11, P = Math.PI * R, T = 4 * L + 2 * P, u = ((s % T) + T) % T;
-    if (u < 2 * L) return [-L + u - 4, 78 - R];
-    if (u < 2 * L + P) { const a = (u - 2 * L) / R; return [L - 4 + Math.sin(a) * R, 78 - Math.cos(a) * R]; }
-    if (u < 4 * L + P) return [L - 4 - (u - 2 * L - P), 78 + R];
+    // Rounded rectangle of 60 by 6 metres each side of centre, inside the buoy line.
+    const L = 60, R = 6, P = Math.PI * R, T = 4 * L + 2 * P, u = ((s % T) + T) % T;
+    if (u < 2 * L) return [-L + u - 4, 79.5 - R];
+    if (u < 2 * L + P) { const a = (u - 2 * L) / R; return [L - 4 + Math.sin(a) * R, 79.5 - Math.cos(a) * R]; }
+    if (u < 4 * L + P) return [L - 4 - (u - 2 * L - P), 79.5 + R];
     const a = (u - 4 * L - P) / R;
-    return [-L - 4 - Math.sin(a) * R, 78 + Math.cos(a) * R];
+    return [-L - 4 - Math.sin(a) * R, 79.5 + Math.cos(a) * R];
   };
 
   return {
@@ -229,7 +229,7 @@ export function beachEvents(g: Game): Feature {
 
       if (fleet.length) race.forEach((b, i) => {
         b.s += (b.v + Math.sin(g.time * 0.2 + i * 2) * 1.3) * (1 + g.env.sky.wind * 0.6) * dt;
-        const lane = (i % 3) * 3.4, [x, z] = track(b.s), [x2, z2] = track(b.s + 1.5);
+        const lane = (i % 3) * 2.5, [x, z] = track(b.s), [x2, z2] = track(b.s + 1.5);
         b.x = x; b.z = z + lane; b.ry = Math.atan2(x2 - x, z2 - z);
         const y = waveY(b.x, b.z, U.uTime.value);
         o.position.set(b.x, y, b.z); o.rotation.set(Math.sin(g.time + i) * 0.03, b.ry, 0.13 + Math.sin(g.time * 0.8 + i * 2) * 0.05); o.updateMatrix();

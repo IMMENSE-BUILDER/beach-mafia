@@ -1,4 +1,4 @@
-import { ArrowUp, createElement, Radio, Swords, Package, type IconNode } from 'lucide';
+import { ArrowUp, createElement, LifeBuoy, Radio, Swords, Package, type IconNode } from 'lucide';
 import * as THREE from 'three';
 import './sea.css';
 import type { Boat } from '../crime';
@@ -10,10 +10,11 @@ import { U, type Mats } from '../materials';
 import { clamp, damp, dist, lerp, money, rnd, wrapAngle } from '../util';
 import { speedboat } from '../vehicles';
 
-type Job = 'convoy' | 'run';
+type Job = 'convoy' | 'run' | 'salvage';
 const JOBS: Record<Job, { name: string; icon: IconNode; note: string; pay: string }> = {
   convoy: { name: 'Hit the rival convoy', icon: Swords, note: 'Three rival boats cross the bay at night. Hold alongside each one until the crew gives up its cargo, then scoop the crates.', pay: '$900 dirty and 2 crates per boat' },
   run: { name: 'Midnight run', icon: Package, note: 'Collect a sealed package offshore, clear the beacons and bring it back to the boathouse. A Coast Guard helicopter hunts you with its own light.', pay: '' },
+  salvage: { name: 'Wreck salvage', icon: LifeBuoy, note: 'Honest daytime work. Hold the boat still over three sunken containers while your diver hooks each one.', pay: '$800 clean per container' },
 };
 const PAD = 11, ROUTE: [number, number][] = [[-70, 118], [-20, 96], [38, 128], [92, 100]];
 const ic = (n: IconNode) => { const e = createElement(n); e.setAttribute('class', 'ic'); return e.outerHTML; };
@@ -84,8 +85,8 @@ export function seaJobs(g: Game): Feature {
   hud.className = 'glass';
   hud.hidden = true;
   document.getElementById('ui')?.append(hud);
-  let active: Job | null = null, step = 0, won = 0, done: Partial<Record<Job, number>> = {}, record = { convoy: 0, run: 0 }, hudT = 0, last = '';
-  let rivals: Rival[] = [];
+  let active: Job | null = null, step = 0, won = 0, done: Partial<Record<Job, number>> = {}, record = { convoy: 0, run: 0, salvage: 0 }, hudT = 0, last = '';
+  let rivals: Rival[] = [], wrecks: [number, number][] = [], hook = 0;
   const heli = { m: null as ReturnType<typeof chopper> | null, x: 0, z: 0, y: 22, ry: 0, vx: 0, vz: 0, sx: 0, sz: 0, on: false, seen: 0, lost: 0, light: 0, ph: 0 };
   const cg = new THREE.CylinderGeometry(0.05, 1, 1, 28, 1, true);
   cg.translate(0, -0.5, 0);
@@ -99,14 +100,15 @@ export function seaJobs(g: Game): Feature {
   scene.add(cone);
 
   const night = () => (g.hour < 12 ? g.day - 1 : g.day), dark = () => g.hour >= 20.5 || g.hour < 3.5;
+  const today = (j: Job) => (j === 'salvage' ? g.day : night()), open = (j: Job) => (j === 'salvage' ? g.hour >= 7 && g.hour < 18 : dark());
   const pay = () => 4500 + Math.min(4500, g.day * 250);
   const spotR = () => 8.5 * lerp(0.75, 1, g.env.sky.beam);
 
   const start = (j: Job) => {
-    if (active || !dark() || done[j] === night()) return;
+    if (active || !open(j) || done[j] === today(j)) return;
     if (!c.piloting) c.takeWheel();
     active = j; step = 0; won = 0;
-    done[j] = night();
+    done[j] = today(j);
     if (j === 'convoy') {
       const dir = c.boat.x > 0 ? 1 : -1;
       rivals = [0, 1, 2].map((i) => {
@@ -115,6 +117,11 @@ export function seaJobs(g: Game): Feature {
         return { b: { m, x: dir * (128 + i * 17), z: 108 + (i % 2) * 9, ry: (-dir * Math.PI) / 2, v: 10, steer: 0, bank: 0, cargo: 2, emit: 0 }, hold: 0, done: false, ph: i * 2 };
       });
       g.hooks.toast('A rival convoy is entering the bay. Follow the arrow and hold alongside.', 'info');
+    } else if (j === 'salvage') {
+      hook = 0;
+      wrecks = [[-66, 0], [-2, 0], [62, 0]].map(([x]) => [x + rnd(-14, 14), rnd(82, 124)] as [number, number]);
+      if (c.boat.x > 0) wrecks.reverse();
+      g.hooks.toast('Follow the arrow to the first container and hold the boat still over it.', 'info');
     } else {
       heli.seen = 0; heli.lost = 0;
       g.hooks.toast('Head for the marker and collect the package.', 'info');
@@ -130,6 +137,7 @@ export function seaJobs(g: Game): Feature {
     g.hooks.changed();
   };
   const goal = (): [number, number] | null => {
+    if (active === 'salvage') return wrecks[step] ?? null;
     if (active === 'run') return step <= ROUTE.length - 1 ? ROUTE[step] : [BERTH.x + 1, BERTH.z];
     if (active === 'convoy') { let best: Rival | null = null, bd = 1e9; for (const r of rivals) if (!r.done) { const d = dist(r.b.x, r.b.z, c.boat.x, c.boat.z); if (d < bd) { bd = d; best = r; } } return best ? [best.b.x, best.b.z] : null; }
     return null;
@@ -219,7 +227,6 @@ export function seaJobs(g: Game): Feature {
     } else if (Math.abs(h.x) > 190 || h.z > 230) { h.on = false; scene.remove(M.g); }
   };
 
-  if (import.meta.env.DEV) (window as any).__r = () => rivals;
   const cv = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
   return {
     id: 'seajobs',
@@ -236,8 +243,23 @@ export function seaJobs(g: Game): Feature {
           else { step++; g.sfx.play(step === 1 ? 'crate' : 'coin'); if (step === ROUTE.length) g.hooks.toast('All beacons clear. Bring it home to the boathouse.', 'good'); }
         }
       }
-      if (active && !c.piloting) finish(active === 'convoy' && won > 0, 'You docked, so the job is over.');
-      else if (active && g.hour > 5 && g.hour < 12) finish(active === 'convoy' && won > 0, 'Dawn broke before the job was done.');
+      if (active === 'salvage') {
+        const t = wrecks[step], still = dist(c.boat.x, c.boat.z, t[0], t[1]) < 6.5 && Math.abs(c.boat.v) < 3.5;
+        mark.g.visible = true;
+        mark.g.position.set(t[0], waveY(t[0], t[1], U.uTime.value) + 0.2, t[1]);
+        mark.u.uC.value.setRGB(0.2, 0.85, 1);
+        hook = Math.max(0, hook + (still ? dt : -dt * 0.5));
+        if (still && Math.random() < dt * 9) g.water.puff(t[0] + rnd(-2, 2), t[1] + rnd(-2, 2), 0, 0, 0.3, 0.4, 1.2, 0.5);
+        if (hook > 4) {
+          hook = 0; step++; won++;
+          g.clean += 800;
+          g.hooks.float(t[0], 3, t[1], `+${money(800)}`, 'clean');
+          g.sfx.play('crate');
+          if (step === wrecks.length) finish(true, `Salvage complete. ${money(won * 800)} clean earned.`);
+        } else if (g.hour >= 20) finish(won > 0, 'Too dark to dive. The salvage job is over.');
+      }
+      if (active && !c.piloting) finish(active !== 'run' && won > 0, 'You docked, so the job is over.');
+      else if (active && active !== 'salvage' && g.hour > 5 && g.hour < 12) finish(active === 'convoy' && won > 0, 'Dawn broke before the job was done.');
       if ((hudT -= dt) > 0) return;
       hudT = 0.1;
       const t = goal();
@@ -245,9 +267,9 @@ export function seaJobs(g: Game): Feature {
       if (!active || !t) return;
       const dx = t[0] - c.boat.x, dz = t[1] - c.boat.z, a = g.env.azimuth, sx = dx * Math.cos(a) - dz * Math.sin(a), sy = (-dx * Math.sin(a) - dz * Math.cos(a)) * 0.577;
       const ang = Math.round((Math.atan2(sx, sy) * 180) / Math.PI / 5) * 5, near = rivals.reduce((m, r) => (r.done ? m : Math.max(m, r.hold)), 0);
-      const label = active === 'convoy' ? `${won} of 3 boats` : step === 0 ? 'Collect the package' : step < ROUTE.length ? `Beacon ${step} of ${ROUTE.length - 1}` : 'Return to the boathouse';
-      const m = active === 'convoy' ? Math.round((near / 1.9) * 20) * 5 : Math.round((heli.seen / 4.2) * 20) * 5;
-      const html = `<i style="display:grid;transform:rotate(${ang}deg)">${ic(ArrowUp)}</i><div><b>${label}</b><span>${Math.round(Math.hypot(dx, dz) / 5) * 5} m away</span></div><div><span>${active === 'convoy' ? 'Boarding' : 'Spotted'}</span><div class="meter"><i style="width:${clamp(m, 0, 100)}%${active === 'convoy' ? ';background:#eebf62' : ''}"></i></div></div>`;
+      const label = active === 'convoy' ? `${won} of 3 boats` : active === 'salvage' ? `Container ${step + 1} of ${wrecks.length}` : step === 0 ? 'Collect the package' : step < ROUTE.length ? `Beacon ${step} of ${ROUTE.length - 1}` : 'Return to the boathouse';
+      const m = active === 'convoy' ? Math.round((near / 1.9) * 20) * 5 : active === 'salvage' ? Math.round((hook / 4) * 20) * 5 : Math.round((heli.seen / 4.2) * 20) * 5;
+      const html = `<i style="display:grid;transform:rotate(${ang}deg)">${ic(ArrowUp)}</i><div><b>${label}</b><span>${Math.round(Math.hypot(dx, dz) / 5) * 5} m away</span></div><div><span>${active === 'convoy' ? 'Boarding' : active === 'salvage' ? 'Hooking' : 'Spotted'}</span><div class="meter"><i style="width:${clamp(m, 0, 100)}%${active !== 'run' ? ';background:#eebf62' : ''}"></i></div></div>`;
       if (html !== last) hud.innerHTML = last = html;
     },
     frame() {
@@ -266,17 +288,17 @@ export function seaJobs(g: Game): Feature {
       g.env.glows.push({ x: h.sx, y: 2, z: h.sz, r: R * 1.35, c: [k * 0.86, k * 0.95, k] });
     },
     save: () => ({ done, record }),
-    load(d) { done = d.done; record = d.record; },
+    load(d) { done = d.done; Object.assign(record, d.record); },
     panel: {
-      title: 'Night jobs at sea',
+      title: 'Jobs at sea',
       icon: Radio,
-      badge: () => (dark() && !active ? (['convoy', 'run'] as Job[]).filter((j) => done[j] !== night()).length || null : null),
-      html: () => (['convoy', 'run'] as Job[]).map((j) => {
-        const J = JOBS[j], used = done[j] === night();
-        return `<div class="opt${active === j ? ' on' : ''}"><header><b>${ic(J.icon)} ${J.name}</b><em>${active === j ? 'In progress' : ''}</em></header><p>${J.note}</p><div class="ln"><span>Pays</span><b class="r">${J.pay || `${money(pay())} dirty`}</b></div><div class="ln"><span>Completed</span><b>${record[j]}</b></div>
-          ${active === j ? '<button data-act="f:seajobs:quit">Abandon job</button>' : active ? '' : !dark() ? '<p>Available from 20:30 to 03:30.</p>' : used ? '<p>Done for tonight. Come back tomorrow.</p>' : `<button class="go" data-act="f:seajobs:${j}">Take the job</button>`}</div>`;
+      badge: () => (active ? null : (Object.keys(JOBS) as Job[]).filter((j) => open(j) && done[j] !== today(j)).length || null),
+      html: () => (Object.keys(JOBS) as Job[]).map((j) => {
+        const J = JOBS[j], used = done[j] === today(j);
+        return `<div class="opt${active === j ? ' on' : ''}"><header><b>${ic(J.icon)} ${J.name}</b><em>${active === j ? 'In progress' : ''}</em></header><p>${J.note}</p><div class="ln"><span>Pays</span><b class="${j === 'salvage' ? 'g' : 'r'}">${J.pay || `${money(pay())} dirty`}</b></div><div class="ln"><span>Completed</span><b>${record[j]}</b></div>
+          ${active === j ? '<button data-act="f:seajobs:quit">Abandon job</button>' : active ? '' : used ? '<p>Already taken. Come back tomorrow.</p>' : !open(j) ? `<p>Available from ${j === 'salvage' ? '07:00 to 18:00' : '20:30 to 03:30'}.</p>` : `<button class="go" data-act="f:seajobs:${j}">Take the job</button>`}</div>`;
       }).join(''),
-      act(a) { if (a === 'quit') finish(false, 'Job abandoned.'); else if (a === 'convoy' || a === 'run') start(a); },
+      act(a) { if (a === 'quit') finish(false, 'Job abandoned.'); else if (a in JOBS) start(a as Job); },
     },
   };
 }

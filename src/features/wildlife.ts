@@ -106,14 +106,14 @@ export function wildlife(g: Game): Feature {
   gm.im.castShadow = cm.im.castShadow = true;
 
   // Fish are soft dark shapes drawn just above the water so the surface shader stays untouched.
-  const fg = new THREE.PlaneGeometry(0.34, 1.3, 1, 6);
+  const fg = new THREE.PlaneGeometry(0.62, 1.7, 1, 6);
   fg.rotateX(Math.PI / 2);
   const fAnim = new THREE.InstancedBufferAttribute(new Float32Array(FISH), 1);
   fg.setAttribute('ph', fAnim);
   const fish = new THREE.InstancedMesh(fg, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: U.uTime, uNight: U.uNight, uA: { value: 1 } },
     vertexShader: 'attribute float ph; uniform float uTime; varying vec2 vU; void main(){ vU = uv; vec3 p = position; p.x += sin(uTime * 6.0 + ph + p.z * 3.2) * 0.1 * (0.7 - p.z); gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(p, 1.0); }',
-    fragmentShader: 'uniform float uNight, uA; varying vec2 vU; void main(){ float l = 1.0 - vU.y, x = abs(vU.x - 0.5) * 2.0; float w = l < 0.72 ? sqrt(max(0.0, sin(3.1416 * clamp(l / 0.8, 0.0, 1.0)))) * 0.8 : 0.12 + (l - 0.72) * 2.6; float a = smoothstep(w, w * 0.45, x) * smoothstep(0.0, 0.06, l) * smoothstep(1.0, 0.95, l); gl_FragColor = vec4(0.0, 0.05, 0.08, a * uA * 0.42 * (1.0 - uNight * 0.75)); }',
+    fragmentShader: 'uniform float uNight, uA; varying vec2 vU; void main(){ float l = 1.0 - vU.y, x = abs(vU.x - 0.5) * 2.0; float w = l < 0.72 ? sqrt(max(0.0, sin(3.1416 * clamp(l / 0.8, 0.0, 1.0)))) * 0.8 : 0.12 + (l - 0.72) * 2.6; float a = smoothstep(w, w * 0.45, x) * smoothstep(0.0, 0.06, l) * smoothstep(1.0, 0.95, l); gl_FragColor = vec4(0.0, 0.05, 0.08, a * uA * 0.62 * (1.0 - uNight * 0.75)); }',
   }), FISH);
   fish.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   fish.frustumCulled = false;

@@ -2,6 +2,7 @@ import type { Feature } from '../feature';
 import type { Game } from '../game';
 import { beachEvents } from './beachEvents';
 import { fleet } from './fleet';
+import { harbour } from './harbour';
 import { seaJobs } from './seaJobs';
 import { weather } from './weather';
 import { wildlife } from './wildlife';
@@ -17,5 +18,6 @@ export const FEATURES: Make[] = [
   beachEvents,
   fleet,
   seaJobs,
+  harbour,
   wildlife,
 ];

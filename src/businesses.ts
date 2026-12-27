@@ -146,8 +146,8 @@ export function arcade(L: number, mats: Mats) {
   s.lamp(3.5, fz, 6, '#ffb040', 0.7);
   s.lamp(-W / 2 - 1.5, z, 6, '#50c0ff', 0.6);
   if (L >= 2) {
-    pixels(k, HEART, -3.6, y + H + 0.3, fz - 0.3, 0.24, 0xff3050);
-    pixels(k, HEART, 3.6, y + H + 0.3, fz - 0.3, 0.24, 0x30ff90);
+    pixels(k, HEART, -3.6, y + H + 0.3, fz - 0.3, 0.24, 0xc81834);
+    pixels(k, HEART, 3.6, y + H + 0.3, fz - 0.3, 0.24, 0x189a50);
     cabinet(k, 4.45, y, 1.55, -Math.PI / 2, cc[4], sc[3]);
     // Air hockey table on the deck.
     k.box('gloss', 1.9, 0.18, 1.05, 2.7, y + 0.78, 2.75, 0x2468c8);
@@ -167,7 +167,7 @@ export function arcade(L: number, mats: Mats) {
     for (const e of [-1, 1]) s.neonStrip(0.3, by + 2.8, z - 0.8 + e * 1.53, 5.7, 0.06, cyan);
     s.neonStrip(-2.58, by + 2.8, z - 0.8, 0.06, 3, cyan);
     k.box('metal', 0.1, 0.7, 0.1, -0.9, by + 3.1, z - 0.7, 0x30343c); k.box('metal', 0.1, 0.7, 0.1, 1.5, by + 3.1, z - 0.7, 0x30343c);
-    pixels(k, INVADER, 0.3, by + 3.15, z - 0.7, 0.33, 0x50ff70);
+    pixels(k, INVADER, 0.3, by + 3.15, z - 0.7, 0.33, 0x168a30);
     s.lamp(0, 3, 9, '#70ff90', 0.6);
   }
   return s.done(mats, L >= 3 ? 9.5 : 6.4);

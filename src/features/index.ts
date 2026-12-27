@@ -11,6 +11,10 @@ import { businesses } from './businesses';
 import { crew } from './gang/crew';
 import { market } from './gang/market';
 import { war } from './gang/war';
+import { campaign } from './campaign';
+import { missions } from './missions';
+import { skills } from './skills';
+import { stats } from './stats';
 
 type Make = (g: Game) => Feature;
 
@@ -26,4 +30,8 @@ export const FEATURES: Make[] = [
   crew,
   market,
   war,
+  campaign,
+  missions,
+  skills,
+  stats,
 ];

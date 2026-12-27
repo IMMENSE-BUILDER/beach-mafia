@@ -27,6 +27,8 @@ export interface Feature {
   /** Plain JSON state for the save file. load() receives what save() returned. */
   save?(): unknown;
   load?(data: any): void;
+  /** Handles "f:<id>:<arg>" buttons for a feature with no panel. */
+  act?(arg: string): void;
   /** Adds a button to the right-hand strip that opens this panel. */
   panel?: {
     title: string;

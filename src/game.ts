@@ -208,6 +208,17 @@ export class Game {
     if (why) { this.hooks.toast(why + '.', 'bad'); this.sfx.play('deny'); return null; }
     const cost = this.buildCost(t);
     if (!this.spend(D.legit ? cost : 0, D.legit ? 0 : cost)) return null;
+    const b = this.raise(t, x, z, rot);
+    this.sfx.play('build');
+    for (let i = 0; i < 14; i++) this.puffDust(x + rnd(-b.w / 2, b.w / 2), b.y + 0.3, z + rnd(-b.d / 2, b.d / 2));
+    this.hooks.toast(`${D.name} is open.`, 'good');
+    this.emit('place', { type: t });
+    this.hooks.changed();
+    return b;
+  }
+  /** Puts a building up with no checks, cost or fanfare. Also used when loading a save. */
+  raise(t: BType, x: number, z: number, rot: number) {
+    const D = DEFS[t];
     const w = rot % 2 ? D.d : D.w, d = rot % 2 ? D.w : D.d;
     const b: Building = {
       id: this.nextId++, type: t, level: 1, x, z, y: walkY(x, z), rot, w, d, model: null as never, node: new THREE.Group(),
@@ -223,11 +234,6 @@ export class Game {
       if (Math.abs(a.x - x) < w / 2 && Math.abs(a.z - z) < d / 2 && !a.fixedY) { const p = this.nav.nearest(a.x, a.z); if (p) { a.body.x = p[0]; a.body.z = p[1]; } }
       if (a.path.length > 1) { const e = a.path[a.path.length - 1]; a.goTo(e[0], e[1]); }
     }
-    this.sfx.play('build');
-    for (let i = 0; i < 14; i++) this.puffDust(x + rnd(-w / 2, w / 2), b.y + 0.3, z + rnd(-d / 2, d / 2));
-    this.hooks.toast(`${D.name} is open.`, 'good');
-    this.emit('place', { type: t });
-    this.hooks.changed();
     return b;
   }
   private dress(b: Building) {

@@ -9,6 +9,9 @@ import { buildingAction, buildingLines } from './features/businesses';
 import type { Placement } from './placement';
 import { BOATHOUSE, BUOY_Z, BW, HEAD, PIER, ROAD, shoreZ, type Parcel } from './layout';
 import { U } from './materials';
+import { addRep, career, type DifficultyId } from './career';
+import { saveMenu, titleHtml, type TitleView } from './menus';
+import { begin, eraseSlot, readSlot, reboot, restore, snapshot, takeBoot, writeSlot, type SlotId } from './save';
 import { clamp, money } from './util';
 
 const ic = (n: IconNode, c = '') => { const e = createElement(n); e.setAttribute('class', `ic ${c}`); return e.outerHTML; };
@@ -43,6 +46,10 @@ export class UI implements Hooks {
   private floats: { el: HTMLElement; p: THREE.Vector3; t: number }[] = [];
   private menu = false;
   private sheet: string | null = null;
+  private notice = '';
+  /** A destructive action waiting for its confirming click. */
+  private armed = '';
+  private begun = false;
   onQuality: () => void = () => {};
   onStart: () => void = () => {};
 
@@ -83,9 +90,8 @@ export class UI implements Hooks {
   }
   ready() {
     const l = document.getElementById('load')!;
-    l.outerHTML = `<p>Run legitimate beach businesses by day. Bring in contraband by night. Keep the heat down.</p>
-      <button class="go" data-act="start">Start game</button>
-      <dl><div><dt>Move</dt><dd>WASD or right-drag</dd></div><div><dt>Zoom</dt><dd>Mouse wheel</dd></div><div><dt>Rotate view</dt><dd>Q and E</dd></div><div><dt>Rotate building</dt><dd>R</dd></div><div><dt>Take the wheel</dt><dd>B</dd></div><div><dt>Pause</dt><dd>Space</dd></div></dl>`;
+    l.outerHTML = '<div id="tbody"></div>';
+    this.title('home');
     this.mini = this.root.querySelector<HTMLCanvasElement>('.mini canvas')!.getContext('2d')!;
     this.root.querySelector('.mini canvas')!.addEventListener('pointerdown', (e) => {
       const m = e as PointerEvent, r = (e.target as HTMLElement).getBoundingClientRect();
@@ -94,8 +100,38 @@ export class UI implements Hooks {
     });
     this.drawBase();
     this.changed();
+    const boot = takeBoot();
+    if (!boot) return;
+    if ('error' in boot) { this.notice = boot.error; this.title('home'); }
+    else if ('load' in boot || 'fresh' in boot) {
+      if ('load' in boot) this.load(boot.load); else this.fresh(boot.fresh);
+      // The page reloaded, so sound has to wait for the next click.
+      addEventListener('pointerdown', () => this.g.sfx.start(), { once: true });
+    }
+  }
+  private title(v: TitleView) { this.view = v; this.html('#tbody', titleHtml(v, this.notice, this.armed)); }
+  private view: TitleView = 'home';
+  private fresh(d: DifficultyId) {
+    if (this.begun) return reboot({ fresh: d });
+    begin(this.g, d);
+    this.start();
+  }
+  private load(id: SlotId) {
+    if (this.begun) return reboot({ load: id });
+    const s = readSlot(id);
+    if (s.state !== 'ok') { this.notice = s.state === 'bad' ? `${s.why}. Pick another save or start a new game.` : 'That save is empty.'; return this.title('home'); }
+    try { this.goal = clamp(Math.round(restore(this.g, s.data)), 0, GOALS.length); }
+    catch (e) { console.error(e); return reboot({ error: 'That save could not be opened. Your other saves are not affected.' }); }
+    this.start();
+    this.toast(`Welcome back. Day ${this.g.day}.`, 'good');
+  }
+  save(id: SlotId) {
+    const ok = writeSlot(id, snapshot(this.g, this.goal));
+    this.toast(ok ? (id === 'auto' ? 'Game autosaved.' : `Saved to slot ${id}.`) : 'The browser blocked saving. Free up storage or leave private mode.', ok ? 'good' : 'bad');
   }
   start() {
+    this.begun = true;
+    career.autosave = () => this.save('auto');
     document.getElementById('title')!.classList.add('off');
     setTimeout(() => document.getElementById('title')?.remove(), 700);
     this.root.querySelectorAll<HTMLElement>('header.bar,.mini,footer,#goal,#strip').forEach((e) => (e.hidden = false));
@@ -107,9 +143,18 @@ export class UI implements Hooks {
   // ---------- actions ----------
   act(a: string) {
     const [k, v] = a.split(':'), g = this.g;
-    if (k !== 'start') g.sfx.play('click');
+    if (this.begun) g.sfx.play('click');
+    if ((['load', 'quit', 'erase'].includes(k) && (this.begun || k === 'erase')) || (k === 'save' && readSlot(v as SlotId).state !== 'empty')) {
+      if (this.armed !== a) { this.armed = a; if (!this.begun) this.title(this.view); return this.changed(); }
+    }
+    this.armed = '';
     switch (k) {
-      case 'start': return this.start();
+      case 'title': this.notice = ''; this.title(v as TitleView); break;
+      case 'new': this.fresh(v as DifficultyId); break;
+      case 'load': this.load(v as SlotId); break;
+      case 'save': this.save(v as SlotId); break;
+      case 'erase': eraseSlot(v as SlotId); if (!this.begun) this.title(this.view); break;
+      case 'quit': reboot({ title: true }); break;
       case 'speed': g.speed = Number(v); break;
       case 'rot': g.env.rotate(Number(v)); break;
       case 'mute': g.sfx.setMuted(!g.sfx.muted); break;
@@ -140,7 +185,7 @@ export class UI implements Hooks {
       case 'order': if (!g.crime.bigOrder && g.spend(0, 1500)) { g.crime.bigOrder = true; this.toast('Four extra crates are coming with the next drop.', 'good'); } break;
       case 'reserve': { const o = [0, 2500, 5000, 10000, 25000]; g.reserve = o[(o.indexOf(g.reserve) + 1) % o.length]; break; }
       case 'sheet': { const next = this.sheet === v ? null : v; this.close(); this.sheet = next; break; }
-      case 'f': g.features.find((f) => f.id === v)?.panel?.act?.(a.split(':').slice(2).join(':')); break;
+      case 'f': { const f = g.features.find((q) => q.id === v), arg = a.split(':').slice(2).join(':'); if (f?.panel?.act) f.panel.act(arg); else f?.act?.(arg); break; }
       case 'turf': if (this.parcel && g.buyParcel(this.parcel)) this.close(); break;
     }
     this.changed();
@@ -153,7 +198,7 @@ export class UI implements Hooks {
   }
   inspect(b: Building) { this.parcel = null; this.sheet = null; this.sel = b; this.pl.select(b); this.changed(); }
   offer(p: Parcel) { this.close(); this.parcel = p; this.changed(); }
-  close() { this.sel = null; this.parcel = null; this.menu = false; this.sheet = null; this.pl.select(null); this.changed(); }
+  close() { this.armed = ''; this.sel = null; this.parcel = null; this.menu = false; this.sheet = null; this.pl.select(null); this.changed(); }
   get busy() { return !!(this.sel || this.parcel || this.menu || this.sheet); }
 
   // ---------- hooks ----------
@@ -185,7 +230,7 @@ export class UI implements Hooks {
     this.root.querySelector<HTMLElement>('#cards')!.hidden = !this.tab || this.g.crime.piloting;
     this.html('#inspect', this.panel());
     this.root.querySelector<HTMLElement>('#inspect')!.hidden = !(this.sel || this.parcel);
-    this.html('#menu', `<h3>Settings</h3><label>Graphics quality</label><div class="seg">${(['high', 'medium', 'low'] as const).map((q) => `<button data-act="quality:${q}" class="${this.g.env.quality === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div><p>Lower this if the frame rate drops.</p>`);
+    this.html('#menu', `<h3>Settings</h3><label>Graphics quality</label><div class="seg">${(['high', 'medium', 'low'] as const).map((q) => `<button data-act="quality:${q}" class="${this.g.env.quality === q ? 'on' : ''}">${q[0].toUpperCase() + q.slice(1)}</button>`).join('')}</div><p>Lower this if the frame rate drops.</p>${this.menu ? saveMenu(this.armed) : ''}`);
     this.root.querySelector<HTMLElement>('#menu')!.hidden = !this.menu;
     this.panels();
     this.html('#mute', ic(this.g.sfx.muted ? VolumeX : Volume2));
@@ -301,10 +346,12 @@ export class UI implements Hooks {
     if (kn) kn.textContent = `${Math.round(Math.abs(c.boat.v) * 1.94)} kn`;
     this.html('#build', this.pl.type ? `<div class="glass"><b>${DEFS[this.pl.type].name}</b><span class="${this.pl.why ? 'r' : 'g'}">${this.pl.why ?? 'Click to build'}</span><button data-act="cancel">${ic(X)} Cancel</button></div>` : '');
     this.root.querySelector<HTMLElement>('#build')!.hidden = !this.pl.type;
-    while (this.goal < GOALS.length && GOALS[this.goal].done(g)) { this.toast(`Objective complete: ${GOALS[this.goal].text}`, 'good'); g.sfx.play('fanfare'); this.goal++; }
+    while (this.goal < GOALS.length && GOALS[this.goal].done(g)) { this.toast(`Objective complete: ${GOALS[this.goal].text}`, 'good'); g.sfx.play('fanfare'); addRep(6); this.goal++; }
     const q = GOALS[this.goal];
-    this.html('#goal', q ? `<h4>${ic(Target)} Objective ${this.goal + 1} of ${GOALS.length}</h4><b>${q.text}</b><p>${q.hint}</p>${q.prog ? `<em>${q.prog(g)}</em>` : ''}<div class="steps">${GOALS.map((_, i) => `<i class="${i < this.goal ? 'ok' : i === this.goal ? 'now' : ''}"></i>`).join('')}</div>`
-      : `<h4>${ic(Check)} Don of the coast</h4><p>Every objective is done. The coast is yours.</p>`);
+    this.html('#goal', (q ? `<h4>${ic(Target)} Objective ${this.goal + 1} of ${GOALS.length}</h4><b>${q.text}</b><p>${q.hint}</p>${q.prog ? `<em>${q.prog(g)}</em>` : ''}<div class="steps">${GOALS.map((_, i) => `<i class="${i < this.goal ? 'ok' : i === this.goal ? 'now' : ''}"></i>`).join('')}</div>`
+      : `<h4>${ic(Check)} Don of the coast</h4><p>Every objective is done. The coast is yours.</p>`) + (career.tracker?.() ?? ''));
+    const box = this.root.querySelector<HTMLElement>('#goal')!;
+    this.root.querySelector<HTMLElement>('#event')!.style.top = `${box.offsetTop + box.offsetHeight + 10}px`;
   }
 
   // ---------- minimap ----------

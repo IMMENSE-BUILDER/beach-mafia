@@ -8,8 +8,8 @@ import './gang.css';
 interface Good { id: string; name: string; base: number; share: number; swing: number; heat: number; color: string; unit: string }
 /** Shares weight what a crate turns into, so an untouched market averages close to $900 a package. */
 export const GOODS: Good[] = [
-  { id: 'cigars', name: 'Cuban cigars', base: 620, share: 0.3, swing: 0.1, heat: 0.4, color: '#c98f5a', unit: 'boxes' },
-  { id: 'rum', name: 'Bootleg rum', base: 800, share: 0.28, swing: 0.13, heat: 0.5, color: '#e2a648', unit: 'cases' },
+  { id: 'cigars', name: 'Cuban cigars', base: 690, share: 0.3, swing: 0.1, heat: 0.4, color: '#c98f5a', unit: 'boxes' },
+  { id: 'rum', name: 'Bootleg rum', base: 860, share: 0.28, swing: 0.13, heat: 0.5, color: '#e2a648', unit: 'cases' },
   { id: 'watches', name: 'Fake watches', base: 1000, share: 0.24, swing: 0.16, heat: 0.6, color: '#74c4ec', unit: 'rolls' },
   { id: 'papers', name: 'Forged passports', base: 1250, share: 0.08, swing: 0.2, heat: 1.1, color: '#b79bea', unit: 'sets' },
   { id: 'gems', name: 'Uncut gems', base: 1700, share: 0.1, swing: 0.26, heat: 0.9, color: '#63d98d', unit: 'pouches' },

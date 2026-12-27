@@ -1,4 +1,4 @@
-import { Anchor, Check, Dumbbell, Lock, Store, Swords, createElement, type IconNode } from 'lucide';
+import { Anchor, Check, GraduationCap, Lock, Store, Swords, createElement, type IconNode } from 'lucide';
 import { career, rank } from '../career';
 import type { Feature, ModKey } from '../feature';
 import type { Game } from '../game';
@@ -52,7 +52,7 @@ export function skills(g: Game): Feature {
     save: () => [...have],
     load(d) { have.clear(); if (Array.isArray(d)) for (const s of ALL) if (d.includes(s.id)) have.add(s.id); refresh(); },
     panel: {
-      title: 'Skills', icon: Dumbbell,
+      title: 'Skills', icon: GraduationCap,
       badge: () => ALL.filter((s) => open(s) && career.rep >= s.cost).length || null,
       html: () => `<div class="rep"><div><b>${career.rep}</b><span>reputation to spend</span></div><div><b>${rank()}</b><span>${career.earned} earned in total</span></div></div>
         <div class="tree">${BRANCHES.map((b) => `<div><h4>${ic(b.icon)} ${b.name}</h4>${b.skills.map((s) => {

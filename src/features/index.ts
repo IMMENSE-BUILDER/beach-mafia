@@ -12,6 +12,7 @@ import { crew } from './gang/crew';
 import { market } from './gang/market';
 import { war } from './gang/war';
 import { campaign } from './campaign';
+import { jobs } from './jobs';
 import { missions } from './missions';
 import { skills } from './skills';
 import { stats } from './stats';
@@ -32,6 +33,7 @@ export const FEATURES: Make[] = [
   war,
   campaign,
   missions,
+  jobs,
   skills,
   stats,
 ];

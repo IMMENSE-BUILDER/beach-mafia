@@ -6,7 +6,7 @@
 .slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 8px 7px 10px; background: rgba(42, 56, 68, 0.72); border-radius: 4px; } .slot b { display: block; font-weight: 600; } .slot span { color: #b9c5cd; font-size: 12px; } .slot .r { color: var(--dirty); }
 .acts { display: flex; gap: 4px; flex: none; } #ui .acts button { padding: 5px 9px; font-size: 13px; } .acts .ic { width: 15px; height: 15px; }
 #ui button.sure { background: #8e2b22; border-color: #ff7466; }
-#menu { width: 330px; } #menu label { margin-top: 4px; }
+#menu, #sheet { background: rgba(17, 25, 33, 0.97); } #menu { width: 330px; } #menu label { margin-top: 4px; }
 
 .job { display: flex; align-items: center; gap: 10px; margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); } .job > div { flex: 1; } #goal .job b { font-size: 14px; margin: 0; } #goal .job p { font-size: 13px; } #goal .job .y { color: var(--gold); } .job button { padding: 4px 9px; }
 .face { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 4px; font-weight: 700; color: #fff; background: #7a3a30; } .face.rosa { background: #24686f; } .face.marisol { background: #8a3b68; } .face.boone { background: #35538a; }
@@ -34,3 +34,5 @@
 .ending .ic { width: 54px; height: 54px; color: var(--gold); stroke-width: 1.4; } .ending.bankrupt .ic { color: var(--dirty); } .ending h2 { font-size: 34px; line-height: 1.1; margin: 6px 0 9px; color: #f3cf88; } .ending.bankrupt h2 { color: #ff9a8e; } .ending p { font-size: 16px; color: #cdd6dc; text-wrap: balance; }
 .ending dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 8px; margin: 20px 0 22px; } .ending dt { color: var(--mute); font-size: 13px; } .ending dd { margin: 0; font-size: 18px; } .ending .two button { font-size: 16px; padding: 10px; }
 @media (max-width: 640px) { #sheet:has(.tree), #sheet:has(.charts) { width: calc(100vw - 80px); } #title .card { width: calc(100vw - 32px); } }
+.offer { display: flex !important; justify-content: space-between; align-items: center; gap: 10px; }
+.medals { display: grid; gap: 7px; } .medals > div { display: flex; align-items: center; gap: 10px; } .medals > div > div { flex: 1; } .medals > div > .ic { width: 22px; height: 22px; color: #64737f; } .medals > div > .y { color: var(--gold); } .medals > div > .g { width: 17px; height: 17px; color: var(--clean); } .medals b { display: block; font-weight: 600; } .medals span { font-size: 13px; color: #b4c0c9; } .medals .pr b { font-size: 13px; }
